@@ -1,2 +1,33 @@
 # frontend
-드레스코드 프론트 레포지토리입니다
+
+드레스코드의 웨딩 투어 기록 모바일 웹입니다. 초기 화면은 서비스 소개와 잘못된 주소에서 홈으로 돌아가는 경로를 제공합니다.
+
+**기술 구성**
+
+| 역할 | 기술과 기준 버전 |
+| --- | --- |
+| 언어·UI | JavaScript(JSX), React 19.3.1, React DOM 19.3.1 |
+| 빌드 | Node.js 26.15.0 LTS, Vite 8.4.2, @vitejs/plugin-react 6.3.1 |
+| 화면 이동 | React Router 8.5.4 |
+| API·상태 | 브라우저 내장 fetch, React 내장 useState |
+
+**로컬 실행**
+
+Node.js 26.15.0을 준비하고 저장소 루트에서 실행합니다.
+
+```sh
+npm ci
+npm test
+npm run build
+npm run dev
+```
+
+터미널에 표시된 주소에서 홈을 엽니다. 개발 서버 기본 주소는 `http://localhost:5173`입니다. 테스트는 홈과 존재하지 않는 경로를 확인합니다. 배포 대상은 `dist/`이며, 로컬에서 빌드 결과를 보려면 `npm run preview`를 실행합니다. 새 의존성을 추가할 때는 `package-lock.json`도 커밋합니다.
+
+**GitHub Flow**
+
+이슈에 담당자·선행 작업·완료 기준을 적고 최신 `main`에서 `유형/이슈번호-영문-요약` 브랜치를 만듭니다. 이슈·커밋·PR 제목은 `유형(영역): 한국어 요약`을 사용합니다. 유형은 `feat`, `fix`, `refactor`, `test`, `docs`, `ci`, `chore` 중에서 고르고 영역은 생략할 수 있습니다.
+
+PR 대상은 `main`입니다. 중간 PR은 `Refs #번호`, 마지막 PR은 `Closes #번호`로 이슈를 연결합니다. 리뷰 준비가 되면 변경 SHA·완료 기준·관련 문서를 기준으로 AI 검토를 요청하고, 작성자가 지적 사항을 재현해 결과를 남깁니다. 최신 커밋의 필수 CI 통과와 동료 1명 승인 후 PR 제목으로 squash merge하고 작업 브랜치를 삭제합니다.
+
+필수 검사 이름은 `frontend-ci`입니다. 두 저장소가 공유하는 [인프라 구성 및 배포 계획](https://github.com/dress-code-team/backend/blob/main/docs/infrastructure.md)은 백엔드 저장소에서 관리합니다.

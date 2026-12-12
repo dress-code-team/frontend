@@ -1,6 +1,7 @@
 import { Link, Route, Routes, useLocation } from 'react-router';
 import GoogleCallback from './auth/GoogleCallback.jsx';
-import { CALLBACK_PATH, startGoogleLogin } from './auth/google.js';
+import { CALLBACK_PATH } from './auth/google.js';
+import LoginButton from './auth/LoginButton.jsx';
 
 // context/design/screens/01-login.png 배치. 상단 영역은 서비스 이미지가 들어갈 자리다.
 function Login() {
@@ -11,7 +12,7 @@ function Login() {
         <h1>드레스코드</h1>
         <p>웨딩 드레스 투어,<br />내 취향대로 기록하고 찾아요</p>
       </div>
-      <button type="button" onClick={startGoogleLogin}>Google로 계속하기</button>
+      <LoginButton>Google로 계속하기</LoginButton>
       <small>Google 계정으로만 로그인할 수 있어요</small>
     </div>
   );

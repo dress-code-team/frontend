@@ -5,6 +5,16 @@ const STATE_KEY = 'google-oauth-state';
 export const TOKEN_KEY = 'auth-tokens';
 
 const FAILED = '로그인하지 못했습니다. 잠시 후 다시 시도해 주세요.';
+const STORAGE_BLOCKED = '로그인하려면 브라우저에서 사이트 데이터 저장을 허용해 주세요.';
+
+// 저장이 차단된 브라우저는 sessionStorage를 읽는 것만으로도 예외를 던진다.
+function withStorage(action) {
+  try {
+    return action();
+  } catch {
+    throw new Error(STORAGE_BLOCKED);
+  }
+}
 
 export function buildAuthUrl(origin, state) {
   const query = new URLSearchParams({
@@ -17,10 +27,10 @@ export function buildAuthUrl(origin, state) {
   return `https://accounts.google.com/o/oauth2/v2/auth?${query}`;
 }
 
-export function startGoogleLogin() {
+export function startGoogleLogin(browser = window) {
   const state = crypto.randomUUID();
-  sessionStorage.setItem(STATE_KEY, state);
-  window.location.assign(buildAuthUrl(window.location.origin, state));
+  withStorage(() => browser.sessionStorage.setItem(STATE_KEY, state));
+  browser.location.assign(buildAuthUrl(browser.location.origin, state));
 }
 
 /** 기본 시안이 있으면 홈, 없으면 취향 탐색에서 시작한다. */
@@ -29,14 +39,16 @@ export function startPath({ hasBaseDesign }) {
 }
 
 /** 콜백 주소를 확인하고 백엔드에 로그인한다. 실패하면 화면에 보여줄 문구를 담아 던진다. */
-export async function completeGoogleLogin({ search, origin, storage, fetch }) {
+export async function completeGoogleLogin({ search, origin, getStorage, fetch }) {
   const params = new URLSearchParams(search);
-  const expected = storage.getItem(STATE_KEY);
-  storage.removeItem(STATE_KEY);
+  const storage = withStorage(getStorage);
+  const expected = withStorage(() => storage.getItem(STATE_KEY));
 
+  // 이전 콜백을 다시 열어도 진행 중인 로그인의 state는 남겨 둔다.
   if (!expected || params.get('state') !== expected) {
     throw new Error('로그인 요청을 확인할 수 없습니다. 다시 로그인해 주세요.');
   }
+  withStorage(() => storage.removeItem(STATE_KEY));
   if (params.get('error') === 'access_denied') throw new Error('구글 로그인을 취소했습니다.');
   const code = params.get('code');
   if (!code) throw new Error(FAILED);
@@ -59,6 +71,6 @@ export async function completeGoogleLogin({ search, origin, storage, fetch }) {
   if (!body.success) throw new Error(FAILED);
 
   const { accessToken, refreshToken, isNewUser, user, hasBaseDesign } = body.data;
-  storage.setItem(TOKEN_KEY, JSON.stringify({ accessToken, refreshToken }));
+  withStorage(() => storage.setItem(TOKEN_KEY, JSON.stringify({ accessToken, refreshToken })));
   return { isNewUser, nickname: user.nickname, hasBaseDesign };
 }

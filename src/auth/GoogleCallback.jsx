@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { completeGoogleLogin, startGoogleLogin, startPath } from './google.js';
+import { completeGoogleLogin, startPath } from './google.js';
+import LoginButton from './LoginButton.jsx';
 
 export default function GoogleCallback() {
   const navigate = useNavigate();
@@ -14,7 +15,7 @@ export default function GoogleCallback() {
     completeGoogleLogin({
       search: window.location.search,
       origin: window.location.origin,
-      storage: window.sessionStorage,
+      getStorage: () => window.sessionStorage,
       fetch: window.fetch.bind(window),
     }).then(
       (login) => navigate(startPath(login), { replace: true, state: { login } }),
@@ -26,7 +27,7 @@ export default function GoogleCallback() {
   return (
     <>
       <p role="alert">{error}</p>
-      <button type="button" onClick={startGoogleLogin}>다시 로그인</button>
+      <LoginButton>다시 로그인</LoginButton>
       <p><Link to="/">홈으로</Link></p>
     </>
   );

@@ -1,10 +1,43 @@
-import { Link, Route, Routes } from 'react-router';
+import { Link, Route, Routes, useLocation } from 'react-router';
+import GoogleCallback from './auth/GoogleCallback.jsx';
+import { CALLBACK_PATH } from './auth/google.js';
+import LoginButton from './auth/LoginButton.jsx';
+
+// context/design/screens/01-login.png 배치. 상단 영역은 서비스 이미지가 들어갈 자리다.
+function Login() {
+  return (
+    <div className="login">
+      <div className="login-image" aria-hidden="true" />
+      <div className="login-intro">
+        <h1>드레스코드</h1>
+        <p>웨딩 드레스 투어,<br />내 취향대로 기록하고 찾아요</p>
+      </div>
+      <LoginButton>Google로 계속하기</LoginButton>
+      <small>Google 계정으로만 로그인할 수 있어요</small>
+    </div>
+  );
+}
+
+// 화면이 만들어지기 전까지 로그인 후 도착 위치만 잡아 둔다.
+function Placeholder({ title }) {
+  const login = useLocation().state?.login;
+  return (
+    <>
+      <h1>{title}</h1>
+      {login && <p role="status">{login.nickname}님, {login.isNewUser ? '가입을 환영합니다.' : '다시 오셨네요.'}</p>}
+      <p>화면을 준비하고 있습니다.</p>
+    </>
+  );
+}
 
 export default function App() {
   return (
     <main>
       <Routes>
-        <Route path="/" element={<><h1>드레스코드</h1><p>웨딩 투어 기록과 드레스 취향을 모아 보는 공간입니다.</p></>} />
+        <Route path="/" element={<Login />} />
+        <Route path="/taste" element={<Placeholder title="취향 탐색" />} />
+        <Route path="/home" element={<Placeholder title="홈" />} />
+        <Route path={CALLBACK_PATH} element={<GoogleCallback />} />
         <Route path="*" element={<><h1>페이지를 찾을 수 없습니다</h1><Link to="/">홈으로</Link></>} />
       </Routes>
     </main>

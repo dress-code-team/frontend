@@ -26,3 +26,16 @@ test('홈에 서비스 이름을 표시한다', () => {
 test('알 수 없는 경로에서 홈으로 복귀할 수 있다', () => {
   assert.match(render('/missing'), /href="\/"/);
 });
+
+test('첫 화면에 구글 로그인 버튼을 표시한다', () => {
+  assert.match(render('/'), /Google로 계속하기/);
+});
+
+test('구글 콜백 경로에서 진행 상태를 표시한다', () => {
+  assert.match(render('/auth/google/callback'), /로그인하는 중입니다/);
+});
+
+test('로그인 후 도착할 화면이 있다', () => {
+  assert.match(render('/taste'), /<h1>취향 탐색<\/h1>/);
+  assert.match(render('/home'), /<h1>홈<\/h1>/);
+});

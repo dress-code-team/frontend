@@ -24,6 +24,16 @@ npm run dev
 
 터미널에 표시된 주소에서 홈을 엽니다. 개발 서버 주소는 `http://localhost:5173`이며, 구글 로그인의 redirectUri가 이 주소를 쓰므로 포트가 사용 중이면 실행에 실패합니다. 로그인하려면 백엔드를 `http://localhost:8080`에서 실행해야 합니다(`/api` 요청을 프록시합니다). 테스트는 홈과 존재하지 않는 경로를 확인합니다. 배포 대상은 `dist/`이며, 로컬에서 빌드 결과를 보려면 `npm run preview`를 실행합니다. 새 의존성을 추가할 때는 `package-lock.json`도 커밋합니다.
 
+**로컬 API 연동**
+
+연동할 버전의 백엔드를 `local` 프로필로 실행하고 프론트 루트에서 아래 명령을 실행합니다.
+
+```sh
+npm run api:pull
+```
+
+기본 주소는 `http://localhost:8080/v3/api-docs`입니다. 포트를 바꿨다면 `npm run api:pull -- http://localhost:8081/v3/api-docs`처럼 문서 주소를 전달합니다. 결과는 Git에서 제외한 `.api/openapi.json`에 저장됩니다. 출력된 백엔드 리비전을 확인하고 API가 바뀌면 다시 받습니다. 명령이 실패하면 이전 파일이 남으므로 버전을 확인한 뒤 사용합니다. [첫 연동 가이드](context/api/first-integration.md)
+
 **GitHub Flow**
 
 이슈에 담당자·선행 작업·완료 기준을 적고 최신 `main`에서 `유형/이슈번호-영문-요약` 브랜치를 만듭니다. 이슈·커밋·PR 제목은 `유형(영역): 한국어 요약`을 사용합니다. 유형은 `feat`, `fix`, `refactor`, `test`, `docs`, `ci`, `chore` 중에서 고르고 영역은 생략할 수 있습니다.

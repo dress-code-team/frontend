@@ -35,7 +35,25 @@ test('구글 콜백 경로에서 진행 상태를 표시한다', () => {
   assert.match(render('/auth/google/callback'), /로그인하는 중입니다/);
 });
 
+function withTokens(value, run) {
+  globalThis.window = { sessionStorage: { getItem: () => value } };
+  try {
+    run();
+  } finally {
+    delete globalThis.window;
+  }
+}
+
 test('로그인 후 도착할 화면이 있다', () => {
-  assert.match(render('/taste'), /<h1>취향 탐색<\/h1>/);
-  assert.match(render('/home'), /<h1>홈<\/h1>/);
+  withTokens(JSON.stringify({ accessToken: 'a', refreshToken: 'r' }), () => {
+    assert.match(render('/taste'), /<h1>취향 탐색<\/h1>/);
+    assert.match(render('/home'), /<h1>홈<\/h1>/);
+  });
+});
+
+test('토큰이 없으면 로그인이 필요한 화면을 보여주지 않는다', () => {
+  withTokens(null, () => {
+    assert.doesNotMatch(render('/taste'), /취향 탐색<\/h1>/);
+    assert.doesNotMatch(render('/home'), /<h1>홈<\/h1>/);
+  });
 });

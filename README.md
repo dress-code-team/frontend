@@ -26,12 +26,12 @@ npm run dev
 
 **운영 배포**
 
-`main`에 병합하면 `Deploy` 워크플로가 테스트와 빌드를 실행하고, `production` 환경 승인을 받은 뒤 S3에 올립니다. `assets/`를 먼저, `index.html`을 `no-cache`로 나중에 올리고 CloudFront를 무효화합니다. 이전 `assets` 파일은 지우지 않습니다.
+`main`에 병합하면 `Deploy` 워크플로가 테스트와 빌드를 실행하고, 둘 다 성공하면 승인 단계 없이 S3에 올립니다. `assets/`를 먼저, `index.html`을 `no-cache`로 나중에 올리고 CloudFront를 무효화합니다. 이전 `assets` 파일은 지우지 않습니다.
 
-- 백엔드 변경이 필요한 프론트 변경은 백엔드를 먼저 배포한 뒤 승인합니다.
-- 승인을 기다리는 이전 배포가 있으면 새 배포가 대기합니다. 이전 배포는 거절하거나 취소합니다. `main`보다 오래된 커밋은 승인해도 배포되지 않습니다.
+- 백엔드 변경이 필요한 프론트 변경은 백엔드를 먼저 배포한 뒤 `main`에 병합합니다.
+- 배포 중에 새 배포가 들어오면 대기하며, 진행 중인 업로드는 끊지 않습니다. `main`보다 오래된 커밋은 다시 실행해도 배포되지 않습니다.
 - 되돌릴 때는 revert PR을 `main`에 병합해 다시 배포합니다.
-- `production` 환경에는 `main` 브랜치 제한, 필수 검토자, 변수 `AWS_ROLE_ARN`, `AWS_REGION`, `S3_BUCKET`, `CLOUDFRONT_DISTRIBUTION_ID`, `SITE_URL`이 필요합니다. AWS 역할은 GitHub OIDC로 받으며 장기 액세스 키를 저장하지 않습니다.
+- `production` 환경에는 `main` 브랜치 제한과 변수 `AWS_ROLE_ARN`, `AWS_REGION`, `S3_BUCKET`, `CLOUDFRONT_DISTRIBUTION_ID`, `SITE_URL`이 필요합니다. AWS 역할은 GitHub OIDC로 받으며 장기 액세스 키를 저장하지 않습니다.
 
 **로컬 API 연동**
 

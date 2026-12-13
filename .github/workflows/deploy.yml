@@ -54,7 +54,7 @@ jobs:
               exit 1
             fi
           done
-      # 승인이 늦어진 사이 main이 바뀌었으면 과거 버전을 올리지 않는다.
+      # 대기하거나 재실행하는 사이 main이 바뀌었으면 과거 버전을 올리지 않는다.
       - name: main 최신 커밋인지 확인
         env:
           GH_TOKEN: ${{ github.token }}

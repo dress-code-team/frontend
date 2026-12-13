@@ -24,6 +24,15 @@ npm run dev
 
 터미널에 표시된 주소에서 홈을 엽니다. 개발 서버 주소는 `http://localhost:5173`이며, 구글 로그인의 redirectUri가 이 주소를 쓰므로 포트가 사용 중이면 실행에 실패합니다. 로그인하려면 백엔드를 `http://localhost:8080`에서 실행해야 합니다(`/api` 요청을 프록시합니다). 테스트는 홈과 존재하지 않는 경로를 확인합니다. 배포 대상은 `dist/`이며, 로컬에서 빌드 결과를 보려면 `npm run preview`를 실행합니다. 새 의존성을 추가할 때는 `package-lock.json`도 커밋합니다.
 
+**운영 배포**
+
+`main`에 병합하면 `Deploy` 워크플로가 테스트와 빌드를 실행하고, `production` 환경 승인을 받은 뒤 S3에 올립니다. `assets/`를 먼저, `index.html`을 `no-cache`로 나중에 올리고 CloudFront를 무효화합니다. 이전 `assets` 파일은 지우지 않습니다.
+
+- 백엔드 변경이 필요한 프론트 변경은 백엔드를 먼저 배포한 뒤 승인합니다.
+- 승인을 기다리는 이전 배포가 있으면 새 배포가 대기합니다. 이전 배포는 거절하거나 취소합니다. `main`보다 오래된 커밋은 승인해도 배포되지 않습니다.
+- 되돌릴 때는 revert PR을 `main`에 병합해 다시 배포합니다.
+- `production` 환경에는 `main` 브랜치 제한, 필수 검토자, 변수 `AWS_ROLE_ARN`, `AWS_REGION`, `S3_BUCKET`, `CLOUDFRONT_DISTRIBUTION_ID`, `SITE_URL`이 필요합니다. AWS 역할은 GitHub OIDC로 받으며 장기 액세스 키를 저장하지 않습니다.
+
 **로컬 API 연동**
 
 연동할 버전의 백엔드를 `local` 프로필로 실행하고 프론트 루트에서 아래 명령을 실행합니다.

@@ -32,23 +32,37 @@ function resolveTagIds(selected, categories) {
   return [...ids];
 }
 
-export async function createFitting(draft, request = apiFetch) {
-  const body = { shopName: draft.shopName.trim(), rating: draft.rating };
+export async function selectedTagIds(draft, request = apiFetch) {
   const selected = Object.entries(draft.tags ?? {}).filter(([, value]) => value != null);
   if (selected.length) {
     let categories;
     try {
       const response = await request('/style-tags');
-      if (response.status === 401) return response;
+      if (response.status === 401) throw response;
       if (response.ok) categories = (await response.json())?.data?.categories;
     } catch (cause) {
+      if (cause.status === 401) throw cause;
       throw new TagLookupError('태그 목록을 불러오지 못했어요. 잠시 후 다시 저장해 주세요.', { cause });
     }
     if (!Array.isArray(categories)) {
       throw new TagLookupError('태그 목록을 불러오지 못했어요. 잠시 후 다시 저장해 주세요.');
     }
-    body.tagIds = resolveTagIds(selected, categories);
+    return resolveTagIds(selected, categories);
   }
+  return [];
+}
+
+export async function createFitting(draft, request = apiFetch) {
+  const body = { shopName: draft.shopName.trim(), rating: draft.rating };
+  try {
+    const ids = await selectedTagIds(draft, request);
+    if (ids.length) body.tagIds = ids;
+  } catch (error) {
+    if (error.status === 401) return error;
+    throw error;
+  }
+  if (draft.photoMediaIds?.length) body.photoMediaIds = draft.photoMediaIds;
+  if (draft.reference?.designId) body.designId = draft.reference.designId;
   for (const key of ['freeText', 'likedText', 'dislikedText']) {
     if (draft[key]?.trim()) body[key] = draft[key].trim();
   }

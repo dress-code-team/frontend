@@ -76,6 +76,19 @@ function withTokens(value, run, draft = null, key = 'fitting-draft-v2:1') {
   }
 }
 
+test('평가에 촬영 안내와 사진을 표시하고 생성 진행 중에는 이미지 없이 계속하거나 기다린다', () => {
+  const draft = { shopName: '샵', freeText: '진주', help: false, photoMediaIds: [1, 2],
+    reference: { inputDesignId: 3, requestKey: 'pending' } };
+  withTokens(JSON.stringify({ accessToken: 'a', userId: 1 }), () => {
+    const html = render('/fittings/new/review');
+    assert.match(html, /촬영이 허용된 샵.*나만 볼 수 있어요/);
+    assert.match(html, /사진 2 빼기/);
+    assert.match(html, /이미지 없이 계속/);
+    assert.match(html, /type="submit" disabled/);
+    assert.doesNotMatch(html, /src=".*files\/fittings/);
+  }, JSON.stringify(draft));
+});
+
 test('구버전 로그인은 동일 세션의 초안만 복원한다', () => {
   const draft = JSON.stringify({ shopName: '이전 샵', tags: {}, freeText: '', help: true });
   for (const draftSessionId of ['first', 'second']) {

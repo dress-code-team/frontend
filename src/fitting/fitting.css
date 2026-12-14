@@ -59,3 +59,20 @@ main:has(.fitting) { max-width: 390px; margin: auto; padding: 0; background: whi
 .review div > label { font-weight: 700; }
 .review textarea + small { text-align: right; }
 .review button[type=submit]:disabled { background: #845767; cursor: wait; }
+.review .attachments { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.attachments legend { margin-bottom: 8px; }
+.attachments legend span { color: #725962; font-weight: 500; }
+.attachments small, .review .attachments p { margin: 0; }
+.attachments button {
+  border: 1px solid #c697a7; background: white; color: #862148; border-radius: 12px;
+  min-height: 48px; font: inherit; font-weight: 700; cursor: pointer;
+}
+.attachments button:disabled { opacity: .65; cursor: wait; }
+.attachments .photo-add { border-style: dashed; min-height: 58px; color: #634751; }
+.reference-preview { display: block; width: 100%; max-height: 360px; object-fit: contain; border-radius: 12px; background: #fdf0f4; }
+.reference-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.reference-actions button { flex: 1 1 auto; }
+.making { padding: 20px 8px; border-radius: 12px; background: #fdf0f4; text-align: center; }
+.fitting-photos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.fitting-photos .dress-thumb { width: 100%; aspect-ratio: 3/4; text-align: center; }
+.fitting-photos button { width: 100%; border: none; font-size: 14px; min-height: 44px; }

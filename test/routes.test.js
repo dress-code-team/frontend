@@ -144,6 +144,31 @@ test('로그인 후 기록 화면에서 여섯 분류를 미선택으로 시작�
   });
 });
 
+test('웨딩홀 화면은 등록한 값을 불러오고, 시작 흐름에서는 그동안에도 건너뛸 수 있다', () => {
+  withTokens(JSON.stringify({ accessToken: 'a' }), () => {
+    const start = render('/hall');
+    assert.match(start, /예식 장소는 정하셨나요/);
+    assert.match(start, /다음 샵에 전할 요청 문장에 활용해요/);
+    assert.match(start, /role="status">홀 정보를 불러오는 중이에요/);
+    assert.match(start, /aria-valuenow="50"/);
+    assert.match(start, /아직 못 정했어요/);
+    assert.doesNotMatch(start, /홀 등록하기|class="tabbar"/);
+    const edit = render('/my/hall');
+    assert.match(edit, /aria-label="마이페이지로"/);
+    assert.doesNotMatch(edit, /아직 못 정했어요|role="progressbar"|저장하기<|class="tabbar"/);
+  });
+  withTokens(null, () => {
+    for (const path of ['/hall', '/my/hall']) assert.doesNotMatch(render(path), /예식 장소/);
+  });
+});
+
+test('취향을 확인한 다음에는 웨딩홀, 그다음에는 기본 시안으로 간다', async () => {
+  const confirm = await server.ssrLoadModule('/src/taste/TasteConfirm.jsx');
+  const hall = await server.ssrLoadModule('/src/hall/WeddingHall.jsx');
+  assert.equal(confirm.NEXT_PATH, '/hall');
+  assert.equal(hall.NEXT_PATH, '/base');
+});
+
 const tabLinks = html => [...(html.match(/<nav class="tabbar"[^]*?<\/nav>/)?.[0] ?? '').matchAll(/<a [^>]*>/g)]
   .map(([tag]) => ({ href: tag.match(/href="([^"]*)"/)[1], current: tag.includes('aria-current="page"') }));
 
@@ -166,7 +191,7 @@ test('아직 없는 화면은 준비 중으로 안내한다', () => {
 test('로그인 전 화면과 취향 탐색에는 하단 탭이 없다', () => {
   for (const token of [null, JSON.stringify({ accessToken: 'a' })]) {
     withTokens(token, () => {
-      for (const path of ['/', '/auth/google/callback', '/taste', '/taste/confirm', '/base', '/missing']) {
+      for (const path of ['/', '/auth/google/callback', '/taste', '/taste/confirm', '/hall', '/my/hall', '/base', '/missing']) {
         assert.doesNotMatch(render(path), /class="tabbar"/, path);
       }
     });

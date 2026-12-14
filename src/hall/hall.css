@@ -1,0 +1,17 @@
+/* 04 웨딩홀. 선택 버튼과 주 버튼은 taste.css를 함께 쓴다. */
+.taste.hall { display: flex; flex-direction: column; box-sizing: border-box; }
+.taste.hall form { flex: 1; display: flex; flex-direction: column; }
+.taste.hall h1 { margin: 8px 0 2px; font-size: 24px; font-weight: 800; letter-spacing: normal; }
+.taste.hall h1 + p { margin: 0 0 20px; }
+.taste.hall label[for=hall-name] { font-weight: 700; }
+.taste.hall input[type=text] {
+  width: 100%; margin-top: 7px; border: 1px solid #deced4; border-radius: 12px; padding: 12px;
+  font: inherit; font-size: 16px; color: inherit;
+}
+/* 막대는 가로 배치용 flex: 1을 가지고 있어, 세로 배치에서는 늘어나지 않게 한다. */
+.taste.hall .steps { flex: none; }
+.taste.hall .hall-actions { margin-top: auto; padding-top: 24px; }
+.taste.hall .skip {
+  width: 100%; min-height: 44px; border: 0; background: none; color: #634751; font: inherit; font-size: 14px; cursor: pointer;
+}
+.taste.hall :focus-visible { outline: 2px solid #782249; outline-offset: 3px; }

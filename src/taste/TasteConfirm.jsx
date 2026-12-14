@@ -10,8 +10,8 @@ import Steps from './Steps.jsx';
 import { readTermsEnabled, writeTermsEnabled } from './terms.js';
 import './taste.css';
 
-/** 저장한 뒤 넘어갈 기본 시안 화면. 저장한 디자인 ID와 이미지 생성 요청 키, 돌아올 때 되살릴 선택을 state로 넘긴다. */
-export const NEXT_PATH = '/base';
+/** 저장한 뒤 넘어갈 웨딩홀 화면. 저장한 디자인 ID와 이미지 생성 요청 키, 돌아올 때 되살릴 선택을 state로 넘기면 홀 화면이 기본 시안까지 전달한다. */
+export const NEXT_PATH = '/hall';
 /** 헤더의 뒤로. 취향 탐색을 다시 한다. */
 export const BACK_PATH = '/taste';
 const UNKNOWN = '모르겠음';

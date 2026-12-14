@@ -4,7 +4,8 @@ import { CALLBACK_PATH } from './auth/google.js';
 import LoginButton from './auth/LoginButton.jsx';
 import RequireLogin from './auth/RequireLogin.jsx';
 import FittingFlow from './fitting/FittingFlow.jsx';
-import TasteExplore, { NEXT_PATH } from './taste/TasteExplore.jsx';
+import TasteConfirm, { NEXT_PATH as BASE_PATH } from './taste/TasteConfirm.jsx';
+import TasteExplore, { NEXT_PATH as CONFIRM_PATH } from './taste/TasteExplore.jsx';
 
 // context/design/screens/01-login.png 배치. 상단 영역은 서비스 이미지가 들어갈 자리다.
 function Login() {
@@ -40,7 +41,8 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Login />} />
         <Route path="/taste" element={<RequireLogin><TasteExplore /></RequireLogin>} />
-        <Route path={NEXT_PATH} element={<RequireLogin><Placeholder title="내 취향 확인" /></RequireLogin>} />
+        <Route path={CONFIRM_PATH} element={<RequireLogin><TasteConfirm /></RequireLogin>} />
+        <Route path={BASE_PATH} element={<RequireLogin><Placeholder title="기본 시안" /></RequireLogin>} />
         <Route path="/home" element={<RequireLogin><Placeholder title="홈" /></RequireLogin>} />
         <Route path="/fittings/new/*" element={<RequireLogin><FittingFlow /></RequireLogin>} />
         <Route path={CALLBACK_PATH} element={<GoogleCallback />} />

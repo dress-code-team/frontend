@@ -4,6 +4,7 @@ import { TOKEN_KEY } from '../src/auth/google.js';
 import {
   ApiError, fetchCuratedDesigns, fetchStyleTags, fetchSuggestedTags, saveBaseDesign, saveFeedback, singleFlight,
 } from '../src/taste/api.js';
+import { initialSelections, saveFailureMessage, selectedDescriptions, selectedTagIds } from '../src/taste/confirm.js';
 import { afterSave, canChoose, imageStatusOf, resetImage } from '../src/taste/flow.js';
 
 const getStorage = () => ({ getItem: key => (key === TOKEN_KEY ? JSON.stringify({ accessToken: 'token' }) : null) });
@@ -175,4 +176,31 @@ test('고른 태그를 기본 시안 입력으로 저장하고 디자인 ID를 �
   await assert.rejects(saveBaseDesign([11], respond(400, { success: false, code: 'DESIGN4001' }).deps),
     error => error.status === 400 && error.code === 'DESIGN4001');
   await assert.rejects(saveBaseDesign([11], respond(201, { success: true, data: {} }).deps), error => error instanceof ApiError);
+});
+
+test('탐색 결과로 미리 고르고, 선택지에 없는 값은 모르겠음으로 둔다', () => {
+  assert.deepEqual(initialSelections(categories, { SILHOUETTE: 12, MATERIAL: 99, NECKLINE: 31 }),
+    { SILHOUETTE: 12, MATERIAL: null });
+  assert.deepEqual(initialSelections(categories, {}), { SILHOUETTE: null, MATERIAL: null });
+});
+
+test('모르겠음으로 둔 분류는 빼고 분류 순서대로 저장한다', () => {
+  assert.deepEqual(selectedTagIds(categories, { MATERIAL: 23, SILHOUETTE: 11 }), [11, 23]);
+  assert.deepEqual(selectedTagIds(categories, { SILHOUETTE: null, MATERIAL: 23 }), [23]);
+  assert.deepEqual(selectedTagIds(categories, { SILHOUETTE: null, MATERIAL: null }), []);
+  assert.deepEqual(selectedTagIds(categories, {}), []);
+});
+
+test('고른 태그 중 설명이 있는 것만 보여 준다', () => {
+  assert.deepEqual(selectedDescriptions(categories, { SILHOUETTE: 11, MATERIAL: 23 }),
+    [{ tagId: 11, label: 'A라인', description: '허리에서 아래로 퍼져요.' }]);
+  assert.deepEqual(selectedDescriptions(categories, { SILHOUETTE: 12, MATERIAL: null }), []);
+});
+
+test('저장 실패는 원인에 맞는 안내를 고른다', () => {
+  const messages = ['DESIGN4001', 'DESIGN4002', 'COMMON400', 'COMMON500', null]
+    .map(code => saveFailureMessage(new ApiError(400, code)));
+  assert.equal(new Set(messages.slice(0, 4)).size, 4);
+  assert.equal(messages[3], messages[4]);
+  assert.match(messages[1], /하나만/);
 });

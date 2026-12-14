@@ -96,10 +96,20 @@ test('취향 탐색 화면은 이미지를 받기 전에 불러오는 중임을 
     assert.match(taste, /class="taste"/);
     assert.match(taste, /role="status">드레스 이미지를 불러오는 중이에요/);
     assert.doesNotMatch(taste, /좋아요|싫어요/);
-    assert.match(render('/taste/confirm'), /<h1>내 취향 확인<\/h1>/);
+  });
+});
+
+test('내 취향 확인 화면은 선택지를 받기 전에 불러오는 중임을 알린다', () => {
+  withTokens(JSON.stringify({ accessToken: 'a' }), () => {
+    const confirm = render('/taste/confirm');
+    assert.match(confirm, /내 취향 확인/);
+    assert.match(confirm, /role="status">선택지를 불러오는 중이에요/);
+    assert.doesNotMatch(confirm, /이 취향으로 계속/);
+    assert.match(render('/base'), /<h1>기본 시안<\/h1>/);
   });
   withTokens(null, () => {
     assert.doesNotMatch(render('/taste/confirm'), /내 취향 확인/);
+    assert.doesNotMatch(render('/base'), /기본 시안/);
   });
 });
 

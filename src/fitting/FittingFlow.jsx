@@ -117,6 +117,37 @@ function FittingForm({ draft, update }) {
   );
 }
 
+export function ReviewFields({ draft, update, saving, busy, setBusy, request, isOwner, setError }) {
+  return (
+    <>
+      <fieldset disabled={saving}>
+        <legend>별점</legend>
+        <div className="stars">
+          {[1, 2, 3, 4, 5].map(score => (
+            <label key={score}>
+              <input type="radio" name="rating" value={score} aria-label={score + '점'}
+                checked={draft.rating === score} onChange={() => { update({ rating: score }); setError(''); }} />
+              <span aria-hidden="true">{score <= draft.rating ? '★' : '☆'}</span>
+            </label>
+          ))}
+          <strong>{draft.rating ? draft.rating + '점' : '선택 전'}</strong>
+        </div>
+      </fieldset>
+      <Attachments draft={draft} update={update} saving={saving} busy={busy} setBusy={setBusy}
+        request={request} isOwner={isOwner} />
+      {['likedText', 'dislikedText'].map(key => (
+        <div key={key}>
+          <label htmlFor={key}>{key === 'likedText' ? '좋았던 점' : '싫었던 점'} (선택)</label>
+          <textarea id={key} rows={3} disabled={saving} value={draft[key]}
+            placeholder={key === 'likedText' ? '예) 허리선이 예쁘고 가벼웠어요' : '예) 소매가 조금 답답했어요'}
+            onChange={e => update({ [key]: [...e.target.value].slice(0, reviewLimit).join('') })} />
+          <small>{[...draft[key]].length} / {reviewLimit}</small>
+        </div>
+      ))}
+    </>
+  );
+}
+
 function Review({ draft, update, owner, lockRoute }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -195,30 +226,8 @@ function Review({ draft, update, owner, lockRoute }) {
         {draft.freeText && <p>{draft.freeText}</p>}
         {tags && <p>선택한 태그 · {tags}</p>}
       </div>
-      <fieldset disabled={saving}>
-        <legend>별점</legend>
-        <div className="stars">
-          {[1, 2, 3, 4, 5].map(score => (
-            <label key={score}>
-              <input type="radio" name="rating" value={score} aria-label={score + '점'}
-                checked={draft.rating === score} onChange={() => { update({ rating: score }); setError(''); }} />
-              <span aria-hidden="true">{score <= draft.rating ? '★' : '☆'}</span>
-            </label>
-          ))}
-          <strong>{draft.rating ? draft.rating + '점' : '선택 전'}</strong>
-        </div>
-      </fieldset>
-      <Attachments draft={draft} update={update} saving={saving} busy={busy} setBusy={setBusy}
-        request={request} isOwner={isOwner} />
-      {['likedText', 'dislikedText'].map(key => (
-        <div key={key}>
-          <label htmlFor={key}>{key === 'likedText' ? '좋았던 점' : '싫었던 점'} (선택)</label>
-          <textarea id={key} rows={3} disabled={saving} value={draft[key]}
-            placeholder={key === 'likedText' ? '예) 허리선이 예쁘고 가벼웠어요' : '예) 소매가 조금 답답했어요'}
-            onChange={e => update({ [key]: [...e.target.value].slice(0, reviewLimit).join('') })} />
-          <small>{[...draft[key]].length} / {reviewLimit}</small>
-        </div>
-      ))}
+      <ReviewFields draft={draft} update={update} saving={saving} busy={busy} setBusy={setBusy}
+        request={request} isOwner={isOwner} setError={setError} />
       {error && <p role="alert">{error} {needsLogin && <Link to="/">로그인 화면</Link>}</p>}
       <button type="submit" disabled={saving || !!busy || !!waiting}>{saving ? '저장 중…' : '저장하고 홈으로'}</button>
     </form>

@@ -1,5 +1,6 @@
 import { Link, Outlet, Route, Routes } from 'react-router';
-import Home, { RecordPage } from './home/Home.jsx';
+import Home from './home/Home.jsx';
+import RecordPage from './fitting/RecordPage.jsx';
 import BaseDesign from './taste/BaseDesign.jsx';
 import GoogleCallback from './auth/GoogleCallback.jsx';
 import { CALLBACK_PATH } from './auth/google.js';

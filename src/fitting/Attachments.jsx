@@ -15,7 +15,7 @@ function message(error) {
   return '요청을 완료하지 못했어요. 잠시 후 다시 시도해 주세요.';
 }
 
-function Reference({ reference, update, isOwner }) {
+function Reference({ reference, update, isOwner, previous }) {
   const [attempt, retry] = useState(0);
   const [view, setView] = useState({});
   const { inputDesignId, requestKey, designId } = reference;
@@ -58,8 +58,8 @@ function Reference({ reference, update, isOwner }) {
       {view.error && <button type="button" onClick={() => retry(n => n + 1)}>다시 확인</button>}
       {(designId || view.failed) && <button type="button" onClick={() =>
         update({ reference: { inputDesignId, requestKey: newRequestKey() } })}>다시 만들기</button>}
-      <button type="button" onClick={() => update({ reference: null })}>
-        {designId ? '이미지 빼기' : '이미지 없이 계속'}
+      <button type="button" onClick={() => update({ reference: previous ?? null })}>
+        {previous ? '기존 이미지 유지' : designId ? '이미지 빼기' : '이미지 없이 계속'}
       </button>
     </div>
   </>;
@@ -124,7 +124,13 @@ export default function Attachments({ draft, update, saving, busy, setBusy, requ
   return <>
     <fieldset className="attachments" disabled={saving || !!busy}>
       <legend>드레스 이미지</legend>
-      {reference ? <Reference reference={reference} update={update} isOwner={isOwner} />
+      {reference?.existing ? <>
+        {reference.imageUrl && <img className="reference-preview" src={reference.imageUrl} alt="기존 피팅 참고 이미지" />}
+        <div className="reference-actions">
+          <button type="button" onClick={prepare}>새로 만들기</button>
+          <button type="button" onClick={() => update({ reference: null })}>이미지 빼기</button>
+        </div>
+      </> : reference ? <Reference reference={reference} update={update} isOwner={isOwner} previous={draft.originalReference} />
         : <button type="button" onClick={prepare}>{busy === 'design' ? '준비 중…' : '이미지 만들기'}</button>}
       {imageError && <p role="alert">{imageError}</p>}
       <small>선택한 드레스 특징으로 참고 이미지를 만들어요.</small>

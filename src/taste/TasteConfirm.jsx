@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { fetchStyleTags, fetchSuggestedTags, saveBaseDesign, singleFlight } from './api.js';
+import { newRequestKey } from './base.js';
 import { initialSelections, saveFailureMessage, selectedDescriptions, selectedTagIds } from './confirm.js';
 import Problem from './Problem.jsx';
 import './taste.css';
 
-/** 저장한 뒤 넘어갈 기본 시안 화면. 저장한 디자인 ID를 state의 designId로 넘긴다. */
+/** 저장한 뒤 넘어갈 기본 시안 화면. 저장한 디자인 ID와 이미지 생성 요청 키를 state로 넘긴다. */
 export const NEXT_PATH = '/base';
 /** 헤더의 뒤로. 취향 탐색을 다시 한다. */
 export const BACK_PATH = '/taste';
@@ -53,7 +54,8 @@ export default function TasteConfirm() {
     } finally {
       setSaving(false);
     }
-    if (mounted.current) navigate(NEXT_PATH, { state: { designId } });
+    // 요청 키를 여기서 정해 넘기면, 다음 화면을 새로 고쳐도 이미지를 한 번만 만든다.
+    if (mounted.current) navigate(NEXT_PATH, { state: { designId, requestKey: newRequestKey() } });
   });
 
   const categories = load.data?.categories;

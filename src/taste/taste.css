@@ -73,3 +73,33 @@ main:has(.taste) { max-width: 390px; margin: auto; padding: 0; background: white
   background: #d02f68; color: white; font: inherit; font-weight: 700;
 }
 .taste form .problem { margin: 0 0 12px; }
+
+/* 05 기본 시안. */
+.taste.base h1 { margin: 8px 0 2px; font-size: 24px; font-weight: 800; letter-spacing: normal; }
+.taste.base h1 + p { margin: 0 0 16px; }
+/* 생성 이미지는 세로 2:3이다. 목선이 잘리지 않게 같은 비율로 보여 준다. */
+.taste .canvas { position: relative; margin: 0; aspect-ratio: 2 / 3; border-radius: 20px; overflow: hidden; background: #e8e2e4; }
+.taste .canvas img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.taste .canvas figcaption {
+  position: absolute; inset: auto auto 12px 12px; padding: 5px 10px; border-radius: 14px;
+  background: rgb(255 255 255 / .92); color: #634751; font-size: 12px;
+}
+.taste .canvas.waiting { animation: taste-wait 1.4s ease-in-out infinite alternate; }
+@keyframes taste-wait { to { background: #f4eef0; } }
+.taste .tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0; padding: 0; list-style: none; }
+.taste .tags li { padding: 8px 12px; border-radius: 20px; background: #98234f; color: white; font-size: 14px; font-weight: 700; }
+.taste .again {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px; border: 1px solid #eddee4; border-radius: 12px;
+}
+.taste .again p { margin: 0; font-size: 14px; }
+.taste .again button {
+  flex: none; min-height: 44px; padding: 10px 16px; border: 1px solid #2e1c23; border-radius: 12px;
+  background: white; color: inherit; font: inherit; font-weight: 700; cursor: pointer;
+}
+.taste.base small { display: block; margin: 12px 0 24px; color: #725962; font-size: 13px; }
+.taste .primary {
+  display: grid; place-items: center; width: 100%; min-height: 52px; border-radius: 12px;
+  background: #d02f68; color: white; font-weight: 700; text-decoration: none;
+}
+@media (prefers-reduced-motion: reduce) { .taste .canvas.waiting { animation: none; } }

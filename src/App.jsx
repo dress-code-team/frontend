@@ -1,4 +1,5 @@
 import { Link, Route, Routes, useLocation } from 'react-router';
+import BaseDesign from './taste/BaseDesign.jsx';
 import GoogleCallback from './auth/GoogleCallback.jsx';
 import { CALLBACK_PATH } from './auth/google.js';
 import LoginButton from './auth/LoginButton.jsx';
@@ -42,7 +43,7 @@ export default function App() {
         <Route path="/" element={<Login />} />
         <Route path="/taste" element={<RequireLogin><TasteExplore /></RequireLogin>} />
         <Route path={CONFIRM_PATH} element={<RequireLogin><TasteConfirm /></RequireLogin>} />
-        <Route path={BASE_PATH} element={<RequireLogin><Placeholder title="기본 시안" /></RequireLogin>} />
+        <Route path={BASE_PATH} element={<RequireLogin><BaseDesign /></RequireLogin>} />
         <Route path="/home" element={<RequireLogin><Placeholder title="홈" /></RequireLogin>} />
         <Route path="/fittings/new/*" element={<RequireLogin><FittingFlow /></RequireLogin>} />
         <Route path={CALLBACK_PATH} element={<GoogleCallback />} />

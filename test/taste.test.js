@@ -5,6 +5,7 @@ import {
   ApiError, fetchCuratedDesigns, fetchDesign, fetchImageJob, fetchLatestBaseDesignId, fetchStyleTags, fetchSuggestedTags,
   requestImageJob, saveBaseDesign, saveFeedback, singleFlight,
 } from '../src/taste/api.js';
+import { generationFailure, newRequestKey, readEntry, waitForJob } from '../src/taste/base.js';
 import { initialSelections, saveFailureMessage, selectedDescriptions, selectedTagIds } from '../src/taste/confirm.js';
 import { afterSave, canChoose, imageStatusOf, resetImage } from '../src/taste/flow.js';
 
@@ -249,4 +250,53 @@ test('가장 최근 기본 시안과 그 상세를 불러온다', async () => {
   assert.equal(detail.calls[0].url, '/api/designs/12');
   // 이미지가 없는 디자인(빌더 입력)은 시안으로 보여 줄 수 없다.
   await assert.rejects(fetchDesign(9, respond(200, ok({ designId: 9, imageUrl: null, tags: [] })).deps), error => error instanceof ApiError);
+});
+
+test('앞 화면이 넘긴 생성 요청만 받아들인다', () => {
+  assert.deepEqual(readEntry({ designId: 9, requestKey: 'k', extra: 1 }), { designId: 9, requestKey: 'k' });
+  for (const state of [null, undefined, {}, { designId: 9 }, { designId: '9', requestKey: 'k' }, { designId: 9, requestKey: '' }]) {
+    assert.equal(readEntry(state), null);
+  }
+  assert.equal(newRequestKey({ randomUUID: () => 'uuid-1' }), 'uuid-1');
+  assert.notEqual(newRequestKey(), newRequestKey());
+});
+
+test('작업이 끝날 때까지 상태를 다시 묻는다', async () => {
+  const answers = [{ status: 'PENDING' }, { status: 'RUNNING' }, { status: 'SUCCEEDED', resultDesignId: 12 }];
+  const slept = [];
+  const options = { sleep: async ms => { slept.push(ms); }, intervalMs: 5 };
+  assert.deepEqual(await waitForJob(7, { ...options, fetchJob: async () => answers.shift() }), { status: 'SUCCEEDED', resultDesignId: 12 });
+  assert.deepEqual(slept, [5, 5]);
+
+  assert.equal((await waitForJob(7, { ...options, fetchJob: async () => ({ status: 'FAILED', errorCode: 'INTERRUPTED' }) })).errorCode, 'INTERRUPTED');
+  // 화면을 벗어났으면 더 묻지 않는다.
+  let asked = 0;
+  assert.equal(await waitForJob(7, { ...options, isCancelled: () => asked > 0, fetchJob: async () => { asked += 1; return { status: 'RUNNING' }; } }), null);
+  assert.equal(asked, 1);
+  // 끝나지 않으면 정해진 횟수 뒤에 멈춘다.
+  assert.deepEqual(await waitForJob(7, { ...options, maxAttempts: 3, fetchJob: async () => ({ status: 'RUNNING' }) }), { timeout: true });
+});
+
+test('잠깐 끊긴 연결은 넘기고, 계속 끊기거나 다른 오류면 알린다', async () => {
+  const options = { sleep: async () => {}, maxErrors: 3 };
+  const flaky = [new ApiError(0, null), new ApiError(0, null), { status: 'SUCCEEDED', resultDesignId: 12 }];
+  const next = async () => { const answer = flaky.shift(); if (answer instanceof Error) throw answer; return answer; };
+  assert.equal((await waitForJob(7, { ...options, fetchJob: next })).resultDesignId, 12);
+
+  let calls = 0;
+  await assert.rejects(waitForJob(7, { ...options, fetchJob: async () => { calls += 1; throw new ApiError(0, null); } }),
+    error => error.status === 0);
+  assert.equal(calls, 3);
+  calls = 0;
+  await assert.rejects(waitForJob(7, { ...options, fetchJob: async () => { calls += 1; throw new ApiError(404, 'DESIGN404'); } }),
+    error => error.code === 'DESIGN404');
+  assert.equal(calls, 1);
+});
+
+test('생성 실패는 취향을 바꿀지 다시 시도할지 구분해 안내한다', () => {
+  assert.equal(generationFailure('CONTENT_REJECTED').change, true);
+  for (const code of ['GENERATION_FAILED', 'NOT_CONFIGURED', 'INTERRUPTED', null]) {
+    assert.equal(generationFailure(code).change, false);
+  }
+  assert.notEqual(generationFailure('INTERRUPTED').message, generationFailure('GENERATION_FAILED').message);
 });

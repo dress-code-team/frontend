@@ -105,10 +105,20 @@ test('내 취향 확인 화면은 선택지를 받기 전에 불러오는 중임
     assert.match(confirm, /내 취향 확인/);
     assert.match(confirm, /role="status">선택지를 불러오는 중이에요/);
     assert.doesNotMatch(confirm, /이 취향으로 계속/);
-    assert.match(render('/base'), /<h1>기본 시안<\/h1>/);
   });
   withTokens(null, () => {
     assert.doesNotMatch(render('/taste/confirm'), /내 취향 확인/);
+  });
+});
+
+test('기본 시안 화면은 넘겨받은 입력이 없으면 만든 시안을 불러온다', () => {
+  withTokens(JSON.stringify({ accessToken: 'a' }), () => {
+    const base = render('/base');
+    assert.match(base, /내 취향 기본 시안/);
+    assert.match(base, /role="status">기본 시안을 불러오는 중이에요/);
+    assert.doesNotMatch(base, /다시 만들기|만들고 있어요/);
+  });
+  withTokens(null, () => {
     assert.doesNotMatch(render('/base'), /기본 시안/);
   });
 });

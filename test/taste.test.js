@@ -7,6 +7,7 @@ import {
 } from '../src/taste/api.js';
 import { generationFailure, newRequestKey, readEntry, waitForJob } from '../src/taste/base.js';
 import { initialSelections, saveFailureMessage, selectedDescriptions, selectedTagIds } from '../src/taste/confirm.js';
+import { TERMS_KEY, readTermsEnabled, writeTermsEnabled } from '../src/taste/terms.js';
 import { afterSave, canChoose, imageStatusOf, resetImage } from '../src/taste/flow.js';
 
 const getStorage = () => ({ getItem: key => (key === TOKEN_KEY ? JSON.stringify({ accessToken: 'token' }) : null) });
@@ -299,4 +300,23 @@ test('생성 실패는 취향을 바꿀지 다시 시도할지 구분해 안내�
     assert.equal(generationFailure(code).change, false);
   }
   assert.notEqual(generationFailure('INTERRUPTED').message, generationFailure('GENERATION_FAILED').message);
+});
+
+test('용어 설명은 고른 값으로 시작하고, 고른 적이 없으면 켠다', () => {
+  const values = new Map();
+  const storage = () => ({ getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) });
+
+  assert.equal(readTermsEnabled(storage), true);
+  writeTermsEnabled(false, storage);
+  assert.equal(values.get(TERMS_KEY), 'false');
+  assert.equal(readTermsEnabled(storage), false);
+  writeTermsEnabled(true, storage);
+  assert.equal(readTermsEnabled(storage), true);
+
+  // 알 수 없는 값이 들어 있거나 저장소를 쓸 수 없으면 켠 상태로 시작하고, 저장 실패는 화면을 막지 않는다.
+  values.set(TERMS_KEY, 'maybe');
+  assert.equal(readTermsEnabled(storage), true);
+  const broken = () => { throw new Error('blocked'); };
+  assert.equal(readTermsEnabled(broken), true);
+  assert.doesNotThrow(() => writeTermsEnabled(false, broken));
 });

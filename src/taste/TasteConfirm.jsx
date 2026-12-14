@@ -4,6 +4,7 @@ import { fetchStyleTags, fetchSuggestedTags, saveBaseDesign, singleFlight } from
 import { newRequestKey } from './base.js';
 import { initialSelections, saveFailureMessage, selectedDescriptions, selectedTagIds } from './confirm.js';
 import Problem from './Problem.jsx';
+import { readTermsEnabled, writeTermsEnabled } from './terms.js';
 import './taste.css';
 
 /** 저장한 뒤 넘어갈 기본 시안 화면. 저장한 디자인 ID와 이미지 생성 요청 키를 state로 넘긴다. */
@@ -17,8 +18,8 @@ export default function TasteConfirm() {
   const navigate = useNavigate();
   const [load, setLoad] = useState({ attempt: 0, data: null, error: null });
   const [selections, setSelections] = useState({});
-  // GET /me의 terminologyEnabled가 생기면 처음 상태를 거기서 받는다.
-  const [help, setHelp] = useState(true);
+  // 지난번에 고른 값으로 시작하고, 고른 적이 없으면 켠다.
+  const [help, setHelp] = useState(readTermsEnabled);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState(null);
   const mounted = useRef(false);
@@ -59,6 +60,11 @@ export default function TasteConfirm() {
   });
 
   const categories = load.data?.categories;
+
+  function toggleHelp(enabled) {
+    setHelp(enabled);
+    writeTermsEnabled(enabled);
+  }
 
   function select(categoryCode, tagId) {
     setSelections(previous => ({ ...previous, [categoryCode]: tagId }));
@@ -101,7 +107,7 @@ export default function TasteConfirm() {
           </p>
           <label className="terms">
             용어 설명 보기
-            <input type="checkbox" role="switch" checked={help} onChange={event => setHelp(event.target.checked)} />
+            <input type="checkbox" role="switch" checked={help} onChange={event => toggleHelp(event.target.checked)} />
           </label>
           {help && (
             <div className="guide">

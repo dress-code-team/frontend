@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { fetchDesign, fetchLatestBaseDesignId, requestImageJob } from './api.js';
 import {
-  HOME_PATH, backTarget, generationFailure, imageSource, newRequestKey, readEntry, waitForJob,
+  HOME_PATH, backTarget, forgetPending, generationFailure, imageSource, newRequestKey, readEntry, readPending,
+  rememberPending, waitForJob,
 } from './base.js';
 import Problem from './Problem.jsx';
 import Steps from './Steps.jsx';
@@ -15,14 +16,17 @@ const EXPLORE_PATH = '/taste';
 export default function BaseDesign() {
   const navigate = useNavigate();
   const location = useLocation();
-  // 취향 확인에서 넘어왔으면 그 입력으로 만들고, 아니면 이미 만든 시안을 불러온다.
-  const entry = readEntry(location.state);
+  // 만드는 동안 다른 화면에 다녀오면 앞 화면이 넘긴 값이 없다. 그때는 기억해 둔 요청을 이어 본다.
+  const [resumed, setResumed] = useState(readPending);
+  const flow = readEntry(location.state) ? location.state : resumed;
+  // 앞 화면에서 넘어왔거나 이어 볼 요청이 있으면 그 입력으로 만들고, 아니면 이미 만든 시안을 불러온다.
+  const entry = readEntry(flow);
   const inputDesignId = entry?.designId;
   const requestKey = entry?.requestKey;
   // 취향 확인으로 돌아갈 때 방금 낸 선택을 되살리도록 그대로 돌려준다.
-  const selections = location.state?.selections;
+  const selections = flow?.selections;
   const toConfirm = { state: { selections } };
-  const back = backTarget(location.state);
+  const back = backTarget(flow);
   const [attempt, setAttempt] = useState(0);
   const [view, setView] = useState({ phase: inputDesignId ? 'waiting' : 'loading' });
 
@@ -34,10 +38,25 @@ export default function BaseDesign() {
         let designId;
         if (inputDesignId) {
           show({ phase: 'waiting' });
-          const jobId = await requestImageJob(inputDesignId, requestKey);
+          rememberPending({ designId: inputDesignId, requestKey, selections });
+          let jobId;
+          try {
+            jobId = await requestImageJob(inputDesignId, requestKey);
+          } catch (error) {
+            // 서버가 받지 않은 요청(입력이 지워진 경우 등)은 어떤 경로로 들어왔든 더 이어 볼 수 없으니 지운다.
+            const refused = error.status >= 400 && error.status < 500 && error.status !== 401;
+            if (refused) forgetPending();
+            // 기억해 둔 요청을 이어 보던 중이면 이미 만든 시안을 불러온다.
+            if (refused && flow === resumed) {
+              if (!leaving.signal.aborted) setResumed(null);
+              return;
+            }
+            throw error;
+          }
           const job = await waitForJob(jobId, { signal: leaving.signal });
           if (!job) return;
           if (job.timeout) { show({ phase: 'slow' }); return; }
+          forgetPending();
           if (job.status === 'FAILED') { show({ phase: 'failed', errorCode: job.errorCode }); return; }
           designId = job.resultDesignId;
         } else {

@@ -8,10 +8,16 @@ import { TOKEN_KEY } from '../src/auth/google.js';
 
 let server;
 let App;
+let Rankings;
 
 before(async () => {
-  server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' });
+  server = await createServer({
+    cacheDir: 'node_modules/.vite-routes-test',
+    server: { middlewareMode: true, hmr: false },
+    appType: 'custom',
+  });
   ({ default: App } = await server.ssrLoadModule('/src/App.jsx'));
+  ({ Rankings } = await server.ssrLoadModule('/src/home/Home.jsx'));
 });
 
 after(async () => { await server?.close(); });
@@ -22,6 +28,30 @@ function render(path) {
 
 test('홈에 서비스 이름을 표시한다', () => {
   assert.match(render('/'), /<h1>드레스코드<\/h1>/);
+});
+
+test('홈에서 기록을 추가하고 상세 경로로 이동할 수 있다', () => {
+  withTokens(JSON.stringify({ accessToken: 'a' }), () => {
+    const home = render({ pathname: '/home', state: { fittingSaved: true, cleanupFailed: true } });
+    assert.match(home, /드레스 기록을 저장했어요/);
+    assert.match(home, /임시 초안/);
+    assert.match(home, /드레스 순위를 불러오는 중/);
+    assert.match(home, /href="\/fittings\/new"/);
+    assert.match(render('/fittings/17'), /드레스 순위로/);
+  });
+  withTokens(null, () => assert.doesNotMatch(render('/fittings/17'), /드레스 순위로/));
+});
+
+test('순위 카드와 빈 목록, 재시도, 로그인 만료를 구분한다', () => {
+  const list = props => renderToStaticMarkup(createElement(MemoryRouter, null, createElement(Rankings, props)));
+  const first = { fittingId: 17, rank: 1, sequenceNo: 2, shopName: '샵', rating: 5,
+    matchPercent: 83, matchedCount: 5, comparedCount: 6 };
+  assert.match(list({ data: [first] }), /href="\/fittings\/17".*2번 드레스.*5점 중 5점.*83%.*6개 중 5개/);
+  assert.match(list({ data: [{ ...first, matchPercent: null }] }), /비교 불가/);
+  assert.match(list({ data: [{ ...first, matchPercent: 0, matchedCount: 0 }] }), />0%</);
+  assert.match(list({ data: [] }), /첫 드레스/);
+  assert.match(list({ error: { status: 500 }, retry() {} }), /다시 시도/);
+  assert.match(list({ error: { status: 401 } }), /로그인 화면으로/);
 });
 
 test('알 수 없는 경로에서 홈으로 복귀할 수 있다', () => {
@@ -86,7 +116,7 @@ test('다른 회원이나 식별자가 없는 세션에는 이전 회원의 초�
 test('로그인 후 도착할 화면이 있다', () => {
   withTokens(JSON.stringify({ accessToken: 'a', refreshToken: 'r' }), () => {
     assert.match(render('/taste'), /<h1>취향 탐색<\/h1>/);
-    assert.match(render('/home'), /<h1>홈<\/h1>/);
+    assert.match(render('/home'), /내 드레스 순위/);
   });
 });
 
@@ -129,7 +159,7 @@ test('토큰이 없으면 로그인이 필요한 화면을 보여주지 않는�
   withTokens(null, () => {
     assert.doesNotMatch(render('/fittings/new'), /샵 이름/);
     assert.doesNotMatch(render('/taste'), /취향 탐색<\/h1>/);
-    assert.doesNotMatch(render('/home'), /<h1>홈<\/h1>/);
+    assert.doesNotMatch(render('/home'), /내 드레스 순위/);
   });
 });
 
@@ -175,7 +205,7 @@ const tabLinks = html => [...(html.match(/<nav class="tabbar"[^]*?<\/nav>/)?.[0]
 test('하단 탭 네 개를 보여주고 현재 탭만 표시한다', () => {
   const paths = ['/home', '/fittings/new', '/report', '/my'];
   withTokens(JSON.stringify({ accessToken: 'a', userId: 1 }), () => {
-    for (const [path, current] of [...paths.map(p => [p, p]), ['/fittings/new/review', '/fittings/new']]) {
+    for (const [path, current] of [...paths.map(p => [p, p]), ['/fittings/new/review', '/fittings/new'], ['/fittings/17', '/home']]) {
       assert.deepEqual(tabLinks(render(path)), paths.map(href => ({ href, current: href === current })), path);
     }
   }, JSON.stringify({ shopName: '테스트샵', tags: {}, freeText: '', help: true }));
@@ -197,7 +227,7 @@ test('로그인 전 화면과 취향 탐색에는 하단 탭이 없다', () => {
     });
   }
   withTokens(null, () => {
-    for (const path of ['/home', '/fittings/new', '/report', '/my']) {
+    for (const path of ['/home', '/fittings/new', '/fittings/17', '/report', '/my']) {
       assert.doesNotMatch(render(path), /class="tabbar"|준비 중/, path);
     }
   });

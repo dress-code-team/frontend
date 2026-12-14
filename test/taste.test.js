@@ -6,7 +6,8 @@ import {
   fetchTermsSetting, requestImageJob, saveBaseDesign, saveFeedback, saveTermsSetting, singleFlight,
 } from '../src/taste/api.js';
 import {
-  backTarget, generationFailure, imageSource, newRequestKey, readEntry, waitForJob,
+  backTarget, forgetPending, generationFailure, imageSource, newRequestKey, readEntry, readPending, rememberPending,
+  waitForJob,
 } from '../src/taste/base.js';
 import {
   initialSelections, restoredSelections, saveFailureMessage, selectedDescriptions, selectedTagIds,
@@ -450,4 +451,52 @@ test('기본 시안의 뒤로는 시작 흐름이면 웨딩홀로, 아니면 홈
   for (const direct of [null, undefined, {}, { designId: 9 }, { selections: { SILHOUETTE: 1 } }]) {
     assert.deepEqual(backTarget(direct), { path: '/home', label: '홈으로' });
   }
+});
+
+test('진행 중인 생성 요청을 사용자별로 기억하고, 끝나면 지운다', () => {
+  const values = new Map([[TOKEN_KEY, JSON.stringify({ accessToken: 'a', userId: 1 })]]);
+  const storage = () => ({
+    getItem: key => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+    removeItem: key => values.delete(key),
+  });
+  const pending = { designId: 9, requestKey: 'key-1', selections: { SILHOUETTE: 2 } };
+
+  assert.equal(readPending(storage), null);
+  rememberPending(pending, storage);
+  assert.deepEqual(readPending(storage), pending);
+
+  // 같은 탭에서 다른 계정으로 들어오면 앞 사람의 요청을 이어 보지 않는다.
+  values.set(TOKEN_KEY, JSON.stringify({ accessToken: 'b', userId: 2 }));
+  assert.equal(readPending(storage), null);
+  values.set(TOKEN_KEY, JSON.stringify({ accessToken: 'a', userId: 1 }));
+  assert.deepEqual(readPending(storage), pending);
+
+  forgetPending(storage);
+  assert.equal(readPending(storage), null);
+});
+
+test('기억한 생성 요청을 쓸 수 없으면 없는 것으로 본다', () => {
+  const values = new Map([[TOKEN_KEY, JSON.stringify({ accessToken: 'a', userId: 1 })]]);
+  const storage = () => ({
+    getItem: key => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+    removeItem: key => values.delete(key),
+  });
+
+  for (const broken of ['{', 'null', '{"designId":9}', '{"designId":"9","requestKey":"k"}']) {
+    values.set('base-pending:1', broken);
+    assert.equal(readPending(storage), null);
+  }
+
+  // 로그인 정보가 없으면 기억하지 않는다.
+  values.clear();
+  rememberPending({ designId: 9, requestKey: 'key-1' }, storage);
+  assert.equal(values.size, 0);
+
+  // 저장소가 막혀 있어도 화면은 그대로 동작한다.
+  const blocked = () => { throw new Error('blocked'); };
+  assert.equal(readPending(blocked), null);
+  assert.doesNotThrow(() => rememberPending({ designId: 9, requestKey: 'key-1' }, blocked));
+  assert.doesNotThrow(() => forgetPending(blocked));
 });

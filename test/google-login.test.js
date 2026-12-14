@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildAuthUrl, completeGoogleLogin, startGoogleLogin, startPath, TOKEN_KEY } from '../src/auth/google.js';
+import { buildAuthUrl, completeGoogleLogin, FITTING_DRAFT_KEY, startGoogleLogin, startPath, TOKEN_KEY } from '../src/auth/google.js';
 
 const origin = 'http://localhost:5173';
 const redirectUri = `${origin}/auth/google/callback`;
@@ -27,8 +27,9 @@ test('구글 인증 주소에 redirectUri와 state를 담는다', () => {
   assert.equal(url.searchParams.get('state'), 'abc');
 });
 
-test('code와 redirectUri를 보내고 토큰을 저장한다', async () => {
+test('로그인 성공 시 토큰을 저장하고 이전 세션의 피팅 초안을 지운다', async () => {
   const storage = memoryStorage();
+  storage.setItem(FITTING_DRAFT_KEY, '{"shopName":"이전 샵"}');
   let request;
   const login = await completeGoogleLogin({
     search: '?code=c1&state=abc', origin, getStorage: () => storage,
@@ -40,6 +41,7 @@ test('code와 redirectUri를 보내고 토큰을 저장한다', async () => {
   assert.deepEqual(request, { url: '/api/auth/google', body: { code: 'c1', redirectUri } });
   assert.deepEqual(login, { isNewUser: false, nickname: '민지', hasBaseDesign: false });
   assert.deepEqual(JSON.parse(storage.getItem(TOKEN_KEY)), { accessToken: 'a', refreshToken: 'r' });
+  assert.equal(storage.getItem(FITTING_DRAFT_KEY), null);
 });
 
 test('state가 다르거나 저장된 state가 없으면 거부한다', async () => {

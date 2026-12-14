@@ -4,6 +4,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
 import { createServer } from 'vite';
+import { FITTING_DRAFT_KEY, TOKEN_KEY } from '../src/auth/google.js';
 
 let server;
 let App;
@@ -35,14 +36,34 @@ test('구글 콜백 경로에서 진행 상태를 표시한다', () => {
   assert.match(render('/auth/google/callback'), /로그인하는 중입니다/);
 });
 
-function withTokens(value, run) {
-  globalThis.window = { sessionStorage: { getItem: () => value } };
+function withTokens(value, run, draft = null) {
+  const items = new Map([[TOKEN_KEY, value], [FITTING_DRAFT_KEY, draft]]);
+  globalThis.window = { sessionStorage: { getItem: key => items.get(key) ?? null } };
   try {
     run();
   } finally {
     delete globalThis.window;
   }
 }
+
+test('평가 화면을 새로 열어도 같은 탭의 입력 초안을 복원한다', () => {
+  withTokens(JSON.stringify({ accessToken: 'a' }), () => {
+    const review = render('/fittings/new/review');
+    assert.match(review, /드레스 평가/);
+    assert.match(review, /테스트샵/);
+    assert.match(review, /레이스/);
+    assert.match(review, /진주/);
+    assert.match(review, /href="\/fittings\/new"/);
+    assert.doesNotMatch(render('/fittings/new'), /class="guide"/);
+  }, JSON.stringify({ shopName: '테스트샵', tags: { 소재: '레이스' }, freeText: '진주', help: false }));
+});
+
+test('손상된 초안은 무시하고 기록 화면에서 다시 시작한다', () => {
+  withTokens(JSON.stringify({ accessToken: 'a' }), () => {
+    assert.doesNotMatch(render('/fittings/new/review'), /드레스 평가/);
+    assert.match(render('/fittings/new'), /샵 이름/);
+  }, '{');
+});
 
 test('로그인 후 도착할 화면이 있다', () => {
   withTokens(JSON.stringify({ accessToken: 'a', refreshToken: 'r' }), () => {

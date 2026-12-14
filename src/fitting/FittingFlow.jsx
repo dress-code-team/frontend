@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { FITTING_DRAFT_KEY } from '../auth/google.js';
 import { Link, Navigate, Route, Routes, useNavigate } from 'react-router';
 import './fitting.css';
 
@@ -11,6 +12,24 @@ const groups = [
   ['허리', ['하이', '내추럴', '로우', '바스크']],
   ['장식', ['없음', '은은하게', '보통', '화려하게']],
 ];
+
+function restoreDraft() {
+  const empty = { shopName: '', tags: {}, freeText: '', help: true };
+  try {
+    const saved = JSON.parse(window.sessionStorage.getItem(FITTING_DRAFT_KEY));
+    if (typeof saved?.shopName !== 'string' || typeof saved.freeText !== 'string'
+      || typeof saved.help !== 'boolean' || [...saved.shopName.trim()].length > 100
+      || [...saved.freeText].length > 100) return empty;
+    const tags = {};
+    for (const [group, options] of groups) {
+      const value = saved.tags?.[group];
+      if (options.includes(value)) tags[group] = value;
+    }
+    return { shopName: saved.shopName, freeText: saved.freeText, help: saved.help, tags };
+  } catch {
+    return empty;
+  }
+}
 
 export function TagSelector({ selections, onSelect }) {
   return groups.map(([group, options]) => (
@@ -73,11 +92,10 @@ function FittingForm({ draft, update }) {
 }
 
 function Review({ draft }) {
-  const navigate = useNavigate();
   if (!draft.shopName.trim()) return <Navigate to="/fittings/new" replace />;
   return (
     <>
-      <header><button type="button" aria-label="기록으로 돌아가기" onClick={() => navigate(-1)}>‹</button>드레스 평가</header>
+      <header><Link to="/fittings/new" replace aria-label="기록으로 돌아가기">‹</Link>드레스 평가</header>
       <h1>{draft.shopName}</h1>
       <p>{Object.values(draft.tags).filter(Boolean).join(' · ')}</p>
       <p>{draft.freeText}</p>
@@ -87,10 +105,20 @@ function Review({ draft }) {
 }
 
 export default function FittingFlow() {
-  const [draft, setDraft] = useState({ shopName: '', tags: {}, freeText: '', help: true });
+  const [draft, setDraft] = useState(restoreDraft);
+  const [saveFailed, setSaveFailed] = useState(false);
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(FITTING_DRAFT_KEY, JSON.stringify(draft));
+      setSaveFailed(false);
+    } catch {
+      setSaveFailed(true);
+    }
+  }, [draft]);
   const update = patch => setDraft(previous => ({ ...previous, ...patch }));
   return (
     <section className="fitting">
+      {saveFailed && <p role="alert">임시 저장을 할 수 없어요. 새로고침하면 입력한 내용이 사라질 수 있어요.</p>}
       <Routes>
         <Route index element={<FittingForm draft={draft} update={update} />} />
         <Route path="review" element={<Review draft={draft} />} />

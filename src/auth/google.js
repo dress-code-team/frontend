@@ -3,6 +3,7 @@ const CLIENT_ID = '686755840513-h7h0prnifkjml7gasoj625m0cjdk0kph.apps.googleuser
 export const CALLBACK_PATH = '/auth/google/callback';
 const STATE_KEY = 'google-oauth-state';
 export const TOKEN_KEY = 'auth-tokens';
+export const FITTING_DRAFT_KEY = 'fitting-draft-v1';
 
 const FAILED = '로그인하지 못했습니다. 잠시 후 다시 시도해 주세요.';
 const STORAGE_BLOCKED = '로그인하려면 브라우저에서 사이트 데이터 저장을 허용해 주세요.';
@@ -71,6 +72,10 @@ export async function completeGoogleLogin({ search, origin, getStorage, fetch })
   if (!body.success) throw new Error(FAILED);
 
   const { accessToken, refreshToken, isNewUser, user, hasBaseDesign } = body.data;
-  withStorage(() => storage.setItem(TOKEN_KEY, JSON.stringify({ accessToken, refreshToken })));
+  withStorage(() => {
+    // 같은 탭에서 다른 계정으로 로그인하면 이전 피팅 기록을 보여주지 않는다.
+    storage.removeItem(FITTING_DRAFT_KEY);
+    storage.setItem(TOKEN_KEY, JSON.stringify({ accessToken, refreshToken }));
+  });
   return { isNewUser, nickname: user.nickname, hasBaseDesign };
 }

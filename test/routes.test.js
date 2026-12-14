@@ -186,3 +186,32 @@ test('이동을 막으면 하단 탭에 링크가 없고 현재 탭 표시는 �
   assert.equal(html.match(/aria-disabled="true"/g)?.length, 4);
   assert.equal(html.match(/aria-current="page"/g)?.length, 1);
 });
+
+test('샵 이름이 100자를 넘어도 다른 입력까지 복원하고, 평가 화면은 열지 않는다', () => {
+  const shopName = '가'.repeat(101);
+  withTokens(JSON.stringify({ accessToken: 'a', userId: 1 }), () => {
+    const form = render('/fittings/new');
+    assert.match(form, new RegExp(`value="${shopName}"`));
+    assert.match(form, /진주 단추/);
+    assert.doesNotMatch(render('/fittings/new/review'), /드레스 평가/);
+  }, JSON.stringify({ shopName, tags: {}, freeText: '진주 단추', help: false }));
+});
+
+test('임시 저장에 실패한 초안은 저장소의 이전 값보다 먼저 복원하고, 회원끼리 섞지 않는다', async () => {
+  const { holdDraft, releaseDraft } = await server.ssrLoadModule('/src/fitting/draft.js');
+  const stale = JSON.stringify({ shopName: '이전 입력', tags: {}, freeText: '', help: false });
+  holdDraft('fitting-draft-v2:1', { shopName: '최신 입력', tags: {}, freeText: '', help: false, rating: 0, likedText: '', dislikedText: '' });
+  try {
+    withTokens(JSON.stringify({ accessToken: 'a', userId: 1 }), () => {
+      assert.match(render('/fittings/new'), /value="최신 입력"/);
+    }, stale);
+    withTokens(JSON.stringify({ accessToken: 'b', userId: 2 }), () => {
+      assert.doesNotMatch(render('/fittings/new'), /최신 입력|이전 입력/);
+    }, stale);
+  } finally {
+    releaseDraft('fitting-draft-v2:1');
+  }
+  withTokens(JSON.stringify({ accessToken: 'a', userId: 1 }), () => {
+    assert.match(render('/fittings/new'), /value="이전 입력"/);
+  }, stale);
+});

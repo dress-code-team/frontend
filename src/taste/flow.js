@@ -7,3 +7,9 @@ export function imageStatusOf(image, designId) {
 export function canChoose(imageStatus, saving) {
   return imageStatus === 'ready' && !saving;
 }
+
+/** 저장한 뒤 할 일. 화면을 벗어났으면 아무 데도 옮기지 않는다. */
+export function afterSave(position, total, mounted) {
+  if (!mounted) return 'stay';
+  return position + 1 < total ? 'next' : 'done';
+}

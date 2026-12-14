@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { TOKEN_KEY } from '../src/auth/google.js';
 import { ApiError, fetchCuratedDesigns, saveFeedback, singleFlight } from '../src/taste/api.js';
-import { canChoose, imageStatusOf } from '../src/taste/flow.js';
+import { afterSave, canChoose, imageStatusOf } from '../src/taste/flow.js';
 
 const getStorage = () => ({ getItem: key => (key === TOKEN_KEY ? JSON.stringify({ accessToken: 'token' }) : null) });
 
@@ -100,4 +100,12 @@ test('사진이 보이기 전에는 평가할 수 없다', () => {
   assert.equal(canChoose('error', null), false);
   assert.equal(canChoose('ready', 'LIKE'), false);
   assert.equal(canChoose('ready', null), true);
+});
+
+test('저장한 뒤 다음 장이나 다음 화면으로 가고, 화면을 벗어났으면 옮기지 않는다', () => {
+  assert.equal(afterSave(0, 5, true), 'next');
+  assert.equal(afterSave(4, 5, true), 'done');
+  assert.equal(afterSave(0, 1, true), 'done');
+  assert.equal(afterSave(4, 5, false), 'stay');
+  assert.equal(afterSave(0, 5, false), 'stay');
 });

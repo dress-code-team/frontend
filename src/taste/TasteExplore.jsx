@@ -96,7 +96,6 @@ export default function TasteExplore() {
         </Problem>
       )}
       {!load.error && !designs && <p role="status">드레스 이미지를 불러오는 중이에요.</p>}
-      {designs && !design && <p role="status">준비된 드레스 이미지가 없어요.</p>}
       {design && (
         <>
           <div className="progress">

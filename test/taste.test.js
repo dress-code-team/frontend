@@ -26,6 +26,8 @@ test('기본 이미지 목록을 화면에 쓸 형태로 바꾼다', async () =>
     { designId: 4, imageUrl: 'http://x/4.webp' },
     { designId: '5', imageUrl: 'http://x/5.webp', tags: [] },
     { designId: 6, tags: [] },
+    { designId: 7, imageUrl: '', tags: [] },
+    { designId: 8, imageUrl: '  ', tags: [] },
   ] }));
 
   assert.deepEqual(await fetchCuratedDesigns(deps), [
@@ -53,6 +55,9 @@ test('실패 응답은 상태와 코드를 담은 오류로 알린다', async ()
     [respond(500, null), 500, null],
     [respond(200, { success: false, code: 'COMMON500' }), 200, 'COMMON500'],
     [respond(200, ok({})), 200, null],
+    // 쓸 수 있는 이미지가 하나도 없으면 다시 불러올 수 있게 실패로 알린다.
+    [respond(200, ok({ designs: [] })), 200, null],
+    [respond(200, ok({ designs: [{ designId: 7, imageUrl: '' }, { designId: 'x', imageUrl: 'http://x/1.webp' }] })), 200, null],
   ];
   for (const [{ deps }, status, code] of cases) {
     await assert.rejects(fetchCuratedDesigns(deps), error =>

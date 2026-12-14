@@ -22,12 +22,13 @@ async function request(path, options, deps) {
   return body.data;
 }
 
-/** 취향 탐색에 보여 줄 기본 이미지. 화면에 쓸 수 없는 항목은 뺀다. */
+/** 취향 탐색에 보여 줄 기본 이미지. 화면에 쓸 수 없는 항목은 빼고, 남는 것이 없으면 실패로 알린다. */
 export async function fetchCuratedDesigns(deps) {
   const data = await request('/designs/curated', {}, deps);
   if (!Array.isArray(data?.designs)) throw new ApiError(200, null);
-  return data.designs
-    .filter(design => Number.isSafeInteger(design?.designId) && typeof design.imageUrl === 'string')
+  const designs = data.designs
+    .filter(design => Number.isSafeInteger(design?.designId)
+      && typeof design.imageUrl === 'string' && design.imageUrl.trim() !== '')
     .map(design => ({
       designId: design.designId,
       imageUrl: design.imageUrl,
@@ -35,6 +36,8 @@ export async function fetchCuratedDesigns(deps) {
         .map(tag => tag?.label)
         .filter(label => typeof label === 'string'),
     }));
+  if (designs.length === 0) throw new ApiError(200, null);
+  return designs;
 }
 
 /** 같은 이미지에 다시 보내면 백엔드가 덮어쓴다. */

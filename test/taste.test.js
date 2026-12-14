@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { TOKEN_KEY } from '../src/auth/google.js';
 import { ApiError, fetchCuratedDesigns, saveFeedback, singleFlight } from '../src/taste/api.js';
+import { canChoose, imageStatusOf } from '../src/taste/flow.js';
 
 const getStorage = () => ({ getItem: key => (key === TOKEN_KEY ? JSON.stringify({ accessToken: 'token' }) : null) });
 
@@ -86,4 +87,17 @@ test('저장이 끝나기 전에 다시 누르면 한 번만 보낸다', async (
   const failing = singleFlight(async () => { throw new Error('fail'); });
   await assert.rejects(failing());
   await assert.rejects(failing());
+});
+
+test('사진이 보이기 전에는 평가할 수 없다', () => {
+  // 앞 장의 사진이 떠 있었어도 다음 장으로 넘어가면 다시 기다린다.
+  assert.equal(imageStatusOf({ designId: 3, status: 'ready' }, 4), 'loading');
+  assert.equal(imageStatusOf({ designId: null, status: 'loading' }, 3), 'loading');
+  assert.equal(imageStatusOf({ designId: 3, status: 'ready' }, 3), 'ready');
+  assert.equal(imageStatusOf({ designId: 3, status: 'error' }, 3), 'error');
+
+  assert.equal(canChoose('loading', null), false);
+  assert.equal(canChoose('error', null), false);
+  assert.equal(canChoose('ready', 'LIKE'), false);
+  assert.equal(canChoose('ready', null), true);
 });

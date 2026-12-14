@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { fetchCuratedDesigns, saveFeedback, singleFlight } from './api.js';
+import { canChoose, imageStatusOf } from './flow.js';
 import './taste.css';
 
 /** 다 누른 뒤 넘어갈 내 취향 확인 화면. */
@@ -31,6 +32,7 @@ export default function TasteExplore() {
   const [choices, setChoices] = useState({});
   const [saving, setSaving] = useState(null);
   const [failed, setFailed] = useState(null);
+  const [image, setImage] = useState({ designId: null, status: 'loading', attempt: 0 });
 
   useEffect(() => {
     let ignored = false;
@@ -60,7 +62,10 @@ export default function TasteExplore() {
     if (position + 1 < total) setIndex(position + 1);
     else navigate(NEXT_PATH);
   });
-  const press = preference => choose.current(design, index, designs.length, preference);
+  const imageStatus = design ? imageStatusOf(image, design.designId) : 'loading';
+  const locked = !canChoose(imageStatus, saving);
+  const press = preference => { if (!locked) choose.current(design, index, designs.length, preference); };
+  const markImage = status => setImage(previous => ({ ...previous, designId: design.designId, status }));
 
   function back() {
     setFailed(null);
@@ -93,24 +98,33 @@ export default function TasteExplore() {
             <span aria-hidden="true">{index + 1} / {designs.length}</span>
           </div>
           <figure>
-            <img key={design.designId} src={design.imageUrl} alt={`${design.labels.join(', ')} 드레스`} />
+            <img key={`${design.designId}-${image.attempt}`} src={design.imageUrl}
+              alt={`${design.labels.join(', ')} 드레스`}
+              onLoad={() => markImage('ready')} onError={() => markImage('error')} />
             <figcaption>
               <small>이 드레스 어때요?</small>
               <strong>{design.labels.join(' · ')}</strong>
             </figcaption>
           </figure>
           <div className="actions">
-            <button type="button" className="dislike" disabled={!!saving}
+            <button type="button" className="dislike" disabled={locked}
               aria-pressed={choices[design.designId] === 'DISLIKE'} onClick={() => press('DISLIKE')}>
               <span aria-hidden="true">✕</span> 싫어요
             </button>
-            <button type="button" className="like" disabled={!!saving}
+            <button type="button" className="like" disabled={locked}
               aria-pressed={choices[design.designId] === 'LIKE'} onClick={() => press('LIKE')}>
               <span aria-hidden="true">♡</span> 좋아요
             </button>
           </div>
+          {imageStatus === 'loading' && <p role="status">사진을 불러오는 중이에요.</p>}
+          {imageStatus === 'error' && (
+            <Problem error={{}}
+              onRetry={() => setImage(previous => ({ designId: design.designId, status: 'loading', attempt: previous.attempt + 1 }))}>
+              사진을 불러오지 못했어요. 사진을 본 뒤에 골라 주세요.
+            </Problem>
+          )}
           {saving && <p role="status">저장하는 중이에요.</p>}
-          {choices[design.designId] && !saving && !failed && (
+          {choices[design.designId] && imageStatus === 'ready' && !saving && !failed && (
             <p role="status">{choices[design.designId] === 'LIKE' ? '좋아요' : '싫어요'}로 저장돼 있어요. 다시 누르면 바뀌어요.</p>
           )}
           {failed && (

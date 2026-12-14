@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
+import { apiFetch } from '../auth/api.js';
 import { TOKEN_KEY } from '../auth/google.js';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 import './fitting.css';
-import { createFitting, reviewFields, reviewLimit, validRating } from './review.js';
+import { createFitting, reviewFields, reviewLimit, TagLookupError, validRating } from './review.js';
 
-// 사전 데이터 확정 전에는 화면용 이름만 보관하고 임시 ID는 전송하지 않는다.
+// 기존 초안의 분류와 선택지 이름을 저장 시 서버 사전의 ID로 변환한다.
 const groups = [
   ['전체 스타일', ['A라인', '벨라인', '머메이드', '슬림', '엠파이어']],
   ['소재', ['실크', '새틴', '레이스', '튤', '미카도']],
@@ -137,7 +138,9 @@ function Review({ draft, update, owner, lockRoute }) {
     setSaving(true);
     setError('');
     try {
-      const response = await createFitting(draft);
+      // 태그 사전 응답을 기다리는 동안 계정이 바뀌면 저장하지 않는다.
+      const response = await createFitting(draft, (path, options) =>
+        draftOwner()?.key === owner.key ? apiFetch(path, options) : { status: 401 });
       if (response.status === 201) {
         // 저장소 오류가 나더라도 완료된 요청을 다시 보내지 않는다.
         let cleanupFailed = false;
@@ -158,8 +161,9 @@ function Review({ draft, update, owner, lockRoute }) {
       } else {
         setError('저장하지 못했어요. 잠시 후 다시 시도해 주세요.');
       }
-    } catch {
-      setError('저장 결과를 확인하지 못했어요. 네트워크 연결을 확인해 주세요.');
+    } catch (error) {
+      setError(error instanceof TagLookupError ? error.message
+        : '저장 결과를 확인하지 못했어요. 네트워크 연결을 확인해 주세요.');
     } finally {
       lockRoute(null);
       pending.current = false;
@@ -173,7 +177,7 @@ function Review({ draft, update, owner, lockRoute }) {
       <div className="summary">
         <h1>{draft.shopName.trim()}</h1>
         {draft.freeText && <p>{draft.freeText}</p>}
-        {tags && <small>선택한 태그({tags})는 아직 저장되지 않아요. 필요한 특징은 이전 화면의 기타에 적어 주세요.</small>}
+        {tags && <p>선택한 태그 · {tags}</p>}
       </div>
       <fieldset disabled={saving}>
         <legend>별점</legend>

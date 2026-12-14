@@ -15,8 +15,40 @@ export function reviewFields(draft) {
   };
 }
 
+export class TagLookupError extends Error {}
+
+function resolveTagIds(selected, categories) {
+  const ids = new Set();
+  for (const [group, label] of selected) {
+    const groups = categories.filter(category => category?.label === group);
+    const tags = groups.length === 1 && groups[0].tags;
+    const matches = Array.isArray(tags) ? tags.filter(tag => tag?.label === label) : [];
+    const id = matches[0]?.tagId;
+    if (matches.length !== 1 || !Number.isSafeInteger(id) || id <= 0 || ids.has(id)) {
+      throw new TagLookupError(group + '의 ‘' + label + '’ 태그를 확인할 수 없어요. 이전 화면에서 다시 선택해 주세요.');
+    }
+    ids.add(id);
+  }
+  return [...ids];
+}
+
 export async function createFitting(draft, request = apiFetch) {
   const body = { shopName: draft.shopName.trim(), rating: draft.rating };
+  const selected = Object.entries(draft.tags ?? {}).filter(([, value]) => value != null);
+  if (selected.length) {
+    let categories;
+    try {
+      const response = await request('/style-tags');
+      if (response.status === 401) return response;
+      if (response.ok) categories = (await response.json())?.data?.categories;
+    } catch (cause) {
+      throw new TagLookupError('태그 목록을 불러오지 못했어요. 잠시 후 다시 저장해 주세요.', { cause });
+    }
+    if (!Array.isArray(categories)) {
+      throw new TagLookupError('태그 목록을 불러오지 못했어요. 잠시 후 다시 저장해 주세요.');
+    }
+    body.tagIds = resolveTagIds(selected, categories);
+  }
   for (const key of ['freeText', 'likedText', 'dislikedText']) {
     if (draft[key]?.trim()) body[key] = draft[key].trim();
   }

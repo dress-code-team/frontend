@@ -47,3 +47,15 @@ main:has(.fitting) { max-width: 390px; margin: auto; padding: 0; background: whi
   width: 100%; min-height: 52px; border-radius: 12px; border: none; cursor: pointer;
   background: #d02f68; color: white; font: inherit; font-weight: 700; margin-top: 8px;
 }
+.review .summary { padding: 16px; margin-bottom: 24px; border-radius: 16px; background: #fdf0f4; }
+.review .summary h1 { font-size: 18px; margin: 0; }
+.review .summary :is(p, small) { margin: 6px 0 0; }
+.review .stars { display: flex; align-items: center; margin-top: 6px; color: #98234f; }
+.review .stars label { position: relative; width: 44px; text-align: center; }
+.review .stars span { display: block; font: 32px/44px system-ui; }
+.review .stars input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.review .stars input:focus-visible + span { outline: 2px solid #782249; border-radius: 8px; }
+.review .stars strong { margin-left: 10px; white-space: nowrap; font-size: 14px; }
+.review div > label { font-weight: 700; }
+.review textarea + small { text-align: right; }
+.review button[type=submit]:disabled { background: #845767; cursor: wait; }

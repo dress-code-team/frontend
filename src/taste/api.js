@@ -148,6 +148,22 @@ export async function fetchDesign(designId, deps) {
   };
 }
 
+/** 회원 정보에 저장된 용어 설명 보기 설정. */
+export async function fetchTermsSetting(deps) {
+  const data = await request('/me', {}, deps);
+  if (typeof data?.terminologyEnabled !== 'boolean') throw new ApiError(200, null);
+  return data.terminologyEnabled;
+}
+
+/** 용어 설명 보기 설정만 바꾼다. 보내지 않은 닉네임은 그대로 남는다. */
+export function saveTermsSetting(enabled, deps) {
+  return request('/me', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ terminologyEnabled: enabled }),
+  }, deps);
+}
+
 /** 진행 중인 호출이 끝나기 전에 다시 부르면 무시한다. 버튼을 빠르게 두 번 눌러도 한 번만 보낸다. */
 export function singleFlight(task) {
   let running = false;

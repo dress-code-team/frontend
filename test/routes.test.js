@@ -4,7 +4,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
 import { createServer } from 'vite';
-import { FITTING_DRAFT_KEY, TOKEN_KEY } from '../src/auth/google.js';
+import { TOKEN_KEY } from '../src/auth/google.js';
 
 let server;
 let App;
@@ -37,7 +37,7 @@ test('구글 콜백 경로에서 진행 상태를 표시한다', () => {
 });
 
 function withTokens(value, run, draft = null) {
-  const items = new Map([[TOKEN_KEY, value], [FITTING_DRAFT_KEY, draft]]);
+  const items = new Map([[TOKEN_KEY, value], ['fitting-draft-v2:1', draft]]);
   globalThis.window = { sessionStorage: { getItem: key => items.get(key) ?? null } };
   try {
     run();
@@ -47,7 +47,7 @@ function withTokens(value, run, draft = null) {
 }
 
 test('평가 화면을 새로 열어도 같은 탭의 입력 초안을 복원한다', () => {
-  withTokens(JSON.stringify({ accessToken: 'a' }), () => {
+  withTokens(JSON.stringify({ accessToken: 'a', userId: 1 }), () => {
     const review = render('/fittings/new/review');
     assert.match(review, /드레스 평가/);
     assert.match(review, /테스트샵/);
@@ -59,10 +59,19 @@ test('평가 화면을 새로 열어도 같은 탭의 입력 초안을 복원한
 });
 
 test('손상된 초안은 무시하고 기록 화면에서 다시 시작한다', () => {
-  withTokens(JSON.stringify({ accessToken: 'a' }), () => {
+  withTokens(JSON.stringify({ accessToken: 'a', userId: 1 }), () => {
     assert.doesNotMatch(render('/fittings/new/review'), /드레스 평가/);
     assert.match(render('/fittings/new'), /샵 이름/);
   }, '{');
+});
+
+test('다른 회원이나 식별자가 없는 세션에는 이전 회원의 초안을 노출하지 않는다', () => {
+  for (const userId of [2, undefined]) {
+    withTokens(JSON.stringify({ accessToken: 'b', userId }), () => {
+      assert.doesNotMatch(render('/fittings/new/review'), /드레스 평가|이전 샵/);
+      assert.doesNotMatch(render('/fittings/new'), /이전 샵/);
+    }, JSON.stringify({ shopName: '이전 샵', tags: {}, freeText: '', help: true }));
+  }
 });
 
 test('로그인 후 도착할 화면이 있다', () => {

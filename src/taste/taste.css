@@ -16,6 +16,7 @@ main:has(.taste) { max-width: 390px; margin: auto; padding: 0; background: white
 .taste .progress { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; color: #634751; font-size: 13px; }
 .taste [role=progressbar] { flex: 1; height: 4px; border-radius: 2px; background: #eddee4; overflow: hidden; }
 .taste [role=progressbar] span { display: block; height: 100%; background: #d02f68; transition: width .2s; }
+.taste .steps { margin-bottom: 16px; }
 .taste figure { position: relative; margin: 0; aspect-ratio: 2 / 3; border-radius: 20px; overflow: hidden; background: #e8e2e4; }
 .taste figure img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .taste figcaption {

@@ -4,6 +4,7 @@ import { fetchStyleTags, fetchSuggestedTags, saveBaseDesign, singleFlight } from
 import { newRequestKey } from './base.js';
 import { initialSelections, saveFailureMessage, selectedDescriptions, selectedTagIds } from './confirm.js';
 import Problem from './Problem.jsx';
+import Steps from './Steps.jsx';
 import { readTermsEnabled, writeTermsEnabled } from './terms.js';
 import './taste.css';
 
@@ -90,6 +91,7 @@ export default function TasteConfirm() {
           aria-label="취향 탐색 다시 하기">‹</button>
         <span>내 취향 확인</span>
       </header>
+      <Steps step="confirm" />
       {load.error && (
         <Problem error={load.error}
           onRetry={() => setLoad(previous => ({ attempt: previous.attempt + 1, data: null, error: null }))}>

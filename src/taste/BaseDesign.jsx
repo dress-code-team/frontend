@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { fetchDesign, fetchLatestBaseDesignId, requestImageJob } from './api.js';
 import { generationFailure, newRequestKey, readEntry, waitForJob } from './base.js';
 import Problem from './Problem.jsx';
+import Steps from './Steps.jsx';
 import './taste.css';
 
 const HOME_PATH = '/home';
@@ -64,6 +65,7 @@ export default function BaseDesign() {
           aria-label={entry ? '내 취향 확인으로' : '홈으로'}>‹</button>
         <span>내 취향 기본 시안</span>
       </header>
+      <Steps step="base" />
       {view.phase === 'loading' && <p role="status">기본 시안을 불러오는 중이에요.</p>}
       {view.phase === 'waiting' && (
         <>

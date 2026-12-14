@@ -43,9 +43,11 @@ export default function BaseDesign() {
           try {
             jobId = await requestImageJob(inputDesignId, requestKey);
           } catch (error) {
-            // 기억해 둔 요청을 서버가 받지 않으면(입력이 지워진 경우 등) 버리고 이미 만든 시안을 불러온다.
-            if (flow === resumed && error.status >= 400 && error.status < 500 && error.status !== 401) {
-              forgetPending();
+            // 서버가 받지 않은 요청(입력이 지워진 경우 등)은 어떤 경로로 들어왔든 더 이어 볼 수 없으니 지운다.
+            const refused = error.status >= 400 && error.status < 500 && error.status !== 401;
+            if (refused) forgetPending();
+            // 기억해 둔 요청을 이어 보던 중이면 이미 만든 시안을 불러온다.
+            if (refused && flow === resumed) {
               if (!leaving.signal.aborted) setResumed(null);
               return;
             }

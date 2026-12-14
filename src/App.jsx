@@ -4,6 +4,7 @@ import { CALLBACK_PATH } from './auth/google.js';
 import LoginButton from './auth/LoginButton.jsx';
 import RequireLogin from './auth/RequireLogin.jsx';
 import FittingFlow from './fitting/FittingFlow.jsx';
+import TabBar from './nav/TabBar.jsx';
 import TasteExplore, { NEXT_PATH } from './taste/TasteExplore.jsx';
 
 // context/design/screens/01-login.png 배치. 상단 영역은 서비스 이미지가 들어갈 자리다.
@@ -36,6 +37,18 @@ function Placeholder({ title }) {
   );
 }
 
+// 하단 탭으로는 갈 수 있지만 본문이 아직 없는 화면.
+function ComingSoon({ title }) {
+  return (
+    <>
+      <h1>{title}</h1>
+      <p>준비 중이에요.</p>
+    </>
+  );
+}
+
+const withTabs = (current, screen) => <RequireLogin>{screen}<TabBar current={current} /></RequireLogin>;
+
 export default function App() {
   return (
     <main>
@@ -43,7 +56,9 @@ export default function App() {
         <Route path="/" element={<Login />} />
         <Route path="/taste" element={<RequireLogin><TasteExplore /></RequireLogin>} />
         <Route path={NEXT_PATH} element={<RequireLogin><Placeholder title="내 취향 확인" /></RequireLogin>} />
-        <Route path="/home" element={<RequireLogin><Placeholder title="홈" /></RequireLogin>} />
+        <Route path="/home" element={withTabs('home', <Placeholder title="홈" />)} />
+        <Route path="/report" element={withTabs('report', <ComingSoon title="취향 분석" />)} />
+        <Route path="/my" element={withTabs('my', <ComingSoon title="마이" />)} />
         <Route path="/fittings/new/*" element={<RequireLogin><FittingFlow /></RequireLogin>} />
         <Route path={CALLBACK_PATH} element={<GoogleCallback />} />
         <Route path="*" element={<><h1>페이지를 찾을 수 없습니다</h1><Link to="/">홈으로</Link></>} />

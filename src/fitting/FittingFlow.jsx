@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../auth/api.js';
 import { TOKEN_KEY } from '../auth/google.js';
+import TabBar from '../nav/TabBar.jsx';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 import './fitting.css';
 import { createFitting, reviewFields, reviewLimit, TagLookupError, validRating } from './review.js';
@@ -240,14 +241,18 @@ function DraftEditor({ owner }) {
   }, [draft, owner]);
   const update = patch => setDraft(previous => ({ ...previous, ...patch }));
   return (
-    <section className="fitting">
-      {!owner && <p role="alert">초안을 임시 저장하려면 다시 로그인해 주세요.</p>}
-      {saveFailed && <p role="alert">임시 저장을 할 수 없어요. 새로고침하면 입력한 내용이 사라질 수 있어요.</p>}
-      <Routes location={lockedRoute ?? location}>
-        <Route index element={<FittingForm draft={draft} update={update} />} />
-        <Route path="review" element={<Review draft={draft} update={update} owner={owner} lockRoute={lockRoute} />} />
-        <Route path="*" element={<Navigate to="/fittings/new" replace />} />
-      </Routes>
-    </section>
+    <>
+      <section className="fitting">
+        {!owner && <p role="alert">초안을 임시 저장하려면 다시 로그인해 주세요.</p>}
+        {saveFailed && <p role="alert">임시 저장을 할 수 없어요. 새로고침하면 입력한 내용이 사라질 수 있어요.</p>}
+        <Routes location={lockedRoute ?? location}>
+          <Route index element={<FittingForm draft={draft} update={update} />} />
+          <Route path="review" element={<Review draft={draft} update={update} owner={owner} lockRoute={lockRoute} />} />
+          <Route path="*" element={<Navigate to="/fittings/new" replace />} />
+        </Routes>
+      </section>
+      {/* 저장 중에는 다른 화면으로 넘어가지 못하게 한다. */}
+      <TabBar current="fitting" disabled={!!lockedRoute} />
+    </>
   );
 }

@@ -121,3 +121,46 @@ test('로그인 후 기록 화면에서 여섯 분류를 미선택으로 시작�
     assert.doesNotMatch(render('/fittings/new/review'), /드레스 평가/);
   });
 });
+
+const tabLinks = html => [...(html.match(/<nav class="tabbar"[^]*?<\/nav>/)?.[0] ?? '').matchAll(/<a [^>]*>/g)]
+  .map(([tag]) => ({ href: tag.match(/href="([^"]*)"/)[1], current: tag.includes('aria-current="page"') }));
+
+test('하단 탭 네 개를 보여주고 현재 탭만 표시한다', () => {
+  const paths = ['/home', '/fittings/new', '/report', '/my'];
+  withTokens(JSON.stringify({ accessToken: 'a', userId: 1 }), () => {
+    for (const [path, current] of [...paths.map(p => [p, p]), ['/fittings/new/review', '/fittings/new']]) {
+      assert.deepEqual(tabLinks(render(path)), paths.map(href => ({ href, current: href === current })), path);
+    }
+  }, JSON.stringify({ shopName: '테스트샵', tags: {}, freeText: '', help: true }));
+});
+
+test('아직 없는 화면은 준비 중으로 안내한다', () => {
+  withTokens(JSON.stringify({ accessToken: 'a' }), () => {
+    assert.match(render('/report'), /<h1>취향 분석<\/h1><p>준비 중이에요/);
+    assert.match(render('/my'), /<h1>마이<\/h1><p>준비 중이에요/);
+  });
+});
+
+test('로그인 전 화면과 취향 탐색에는 하단 탭이 없다', () => {
+  for (const token of [null, JSON.stringify({ accessToken: 'a' })]) {
+    withTokens(token, () => {
+      for (const path of ['/', '/auth/google/callback', '/taste', '/taste/confirm', '/missing']) {
+        assert.doesNotMatch(render(path), /class="tabbar"/, path);
+      }
+    });
+  }
+  withTokens(null, () => {
+    for (const path of ['/home', '/fittings/new', '/report', '/my']) {
+      assert.doesNotMatch(render(path), /class="tabbar"|준비 중/, path);
+    }
+  });
+});
+
+test('이동을 막으면 하단 탭에 링크가 없고 현재 탭 표시는 남는다', async () => {
+  const { default: TabBar } = await server.ssrLoadModule('/src/nav/TabBar.jsx');
+  const html = renderToStaticMarkup(createElement(MemoryRouter, null,
+    createElement(TabBar, { current: 'fitting', disabled: true })));
+  assert.doesNotMatch(html, /<a |href=/);
+  assert.equal(html.match(/aria-disabled="true"/g)?.length, 4);
+  assert.equal(html.match(/aria-current="page"/g)?.length, 1);
+});

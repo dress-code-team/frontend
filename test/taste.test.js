@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { TOKEN_KEY } from '../src/auth/google.js';
 import {
-  ApiError, fetchCuratedDesigns, fetchStyleTags, fetchSuggestedTags, saveBaseDesign, saveFeedback, singleFlight,
+  ApiError, fetchCuratedDesigns, fetchDesign, fetchImageJob, fetchLatestBaseDesignId, fetchStyleTags, fetchSuggestedTags,
+  requestImageJob, saveBaseDesign, saveFeedback, singleFlight,
 } from '../src/taste/api.js';
 import { initialSelections, saveFailureMessage, selectedDescriptions, selectedTagIds } from '../src/taste/confirm.js';
 import { afterSave, canChoose, imageStatusOf, resetImage } from '../src/taste/flow.js';
@@ -203,4 +204,49 @@ test('저장 실패는 원인에 맞는 안내를 고른다', () => {
   assert.equal(new Set(messages.slice(0, 4)).size, 4);
   assert.equal(messages[3], messages[4]);
   assert.match(messages[1], /하나만/);
+});
+
+test('이미지 생성을 입력 ID와 요청 키로 요청한다', async () => {
+  const { calls, deps } = respond(202, { success: true, code: 'COMMON202', message: '', data: { jobId: 7, status: 'PENDING', inputDesignId: 9 } });
+
+  assert.equal(await requestImageJob(9, 'key-1', deps), 7);
+  assert.equal(calls[0].url, '/api/image-generation-jobs');
+  assert.equal(calls[0].options.method, 'POST');
+  assert.deepEqual(JSON.parse(calls[0].options.body), { inputDesignId: 9, requestKey: 'key-1' });
+  // 같은 키로 다시 보내면 200으로 같은 작업이 온다.
+  assert.equal(await requestImageJob(9, 'key-1', respond(200, ok({ jobId: 7, status: 'RUNNING' })).deps), 7);
+  await assert.rejects(requestImageJob(9, 'k', respond(404, { success: false, code: 'DESIGN404' }).deps),
+    error => error.status === 404 && error.code === 'DESIGN404');
+  await assert.rejects(requestImageJob(9, 'k', respond(202, { success: true, data: {} }).deps), error => error instanceof ApiError);
+});
+
+test('작업 상태를 화면에 쓸 형태로 바꾼다', async () => {
+  const { calls, deps } = respond(200, ok({ jobId: 7, status: 'SUCCEEDED', resultDesign: { designId: 12, kind: 'GENERATED', imageUrl: 'http://x/12.png' }, errorCode: null }));
+  assert.deepEqual(await fetchImageJob(7, deps), { status: 'SUCCEEDED', resultDesignId: 12, errorCode: null });
+  assert.equal(calls[0].url, '/api/image-generation-jobs/7');
+
+  assert.deepEqual(await fetchImageJob(7, respond(200, ok({ status: 'RUNNING', resultDesign: null, errorCode: null })).deps),
+    { status: 'RUNNING', resultDesignId: null, errorCode: null });
+  assert.deepEqual(await fetchImageJob(7, respond(200, ok({ status: 'FAILED', resultDesign: null, errorCode: 'CONTENT_REJECTED' })).deps),
+    { status: 'FAILED', resultDesignId: null, errorCode: 'CONTENT_REJECTED' });
+  // 성공인데 결과가 없으면 보여 줄 것이 없으므로 실패로 알린다.
+  for (const body of [ok({ status: 'SUCCEEDED', resultDesign: null }), ok({})]) {
+    await assert.rejects(fetchImageJob(7, respond(200, body).deps), error => error instanceof ApiError);
+  }
+});
+
+test('가장 최근 기본 시안과 그 상세를 불러온다', async () => {
+  const list = respond(200, ok({ content: [{ designId: 12, usage: 'BASE' }], page: 0, size: 1, totalElements: 3, totalPages: 3 }));
+  assert.equal(await fetchLatestBaseDesignId(list.deps), 12);
+  assert.equal(list.calls[0].url, '/api/me/designs?usage=BASE&size=1');
+  assert.equal(await fetchLatestBaseDesignId(respond(200, ok({ content: [] })).deps), null);
+  await assert.rejects(fetchLatestBaseDesignId(respond(200, ok({})).deps), error => error instanceof ApiError);
+
+  const detail = respond(200, ok({ designId: 12, kind: 'GENERATED', usage: 'BASE', imageUrl: 'http://x/12.png', inputDesignId: 9,
+    tags: [{ tagId: 13, categoryCode: 'SILHOUETTE', label: '머메이드' }, { tagId: 23, categoryCode: 'MATERIAL', label: '레이스' }] }));
+  assert.deepEqual(await fetchDesign(12, detail.deps),
+    { designId: 12, imageUrl: 'http://x/12.png', inputDesignId: 9, labels: ['머메이드', '레이스'] });
+  assert.equal(detail.calls[0].url, '/api/designs/12');
+  // 이미지가 없는 디자인(빌더 입력)은 시안으로 보여 줄 수 없다.
+  await assert.rejects(fetchDesign(9, respond(200, ok({ designId: 9, imageUrl: null, tags: [] })).deps), error => error instanceof ApiError);
 });

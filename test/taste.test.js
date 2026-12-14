@@ -3,13 +3,13 @@ import { test } from 'node:test';
 import { TOKEN_KEY } from '../src/auth/google.js';
 import {
   ApiError, fetchCuratedDesigns, fetchDesign, fetchImageJob, fetchLatestBaseDesignId, fetchStyleTags, fetchSuggestedTags,
-  requestImageJob, saveBaseDesign, saveFeedback, singleFlight,
+  fetchTermsSetting, requestImageJob, saveBaseDesign, saveFeedback, saveTermsSetting, singleFlight,
 } from '../src/taste/api.js';
 import { generationFailure, imageSource, newRequestKey, readEntry, waitForJob } from '../src/taste/base.js';
 import {
   initialSelections, restoredSelections, saveFailureMessage, selectedDescriptions, selectedTagIds,
 } from '../src/taste/confirm.js';
-import { TERMS_KEY, readTermsEnabled, writeTermsEnabled } from '../src/taste/terms.js';
+import { TERMS_KEY, readTermsEnabled, termsSaver, writeTermsEnabled } from '../src/taste/terms.js';
 import { afterSave, canChoose, imageStatusOf, resetImage } from '../src/taste/flow.js';
 
 const getStorage = () => ({ getItem: key => (key === TOKEN_KEY ? JSON.stringify({ accessToken: 'token' }) : null) });
@@ -373,4 +373,67 @@ test('기본 시안에서 돌아오면 직전 선택을 되살리고, 되살릴 
   for (const previous of [undefined, null, 'x', 3, {}, { SILHOUETTE: 99 }, { SILHOUETTE: null, MATERIAL: null }]) {
     assert.equal(restoredSelections(categories, previous), null);
   }
+});
+
+test('용어 설명 설정을 회원 정보에서 읽고, 그 값만 바꿔 저장한다', async () => {
+  const sent = [];
+  const respond = data => ({ getStorage: () => ({ getItem: () => null }),
+    fetch: async (url, options) => {
+      sent.push([options.method ?? 'GET', url, options.body]);
+      return new Response(JSON.stringify({ success: true, data }));
+    } });
+
+  assert.equal(await fetchTermsSetting(respond({ userId: 1, nickname: '다운', terminologyEnabled: false })), false);
+  assert.equal(await fetchTermsSetting(respond({ terminologyEnabled: true })), true);
+  // 값이 없거나 참·거짓이 아니면 읽지 못한 것으로 본다.
+  await assert.rejects(fetchTermsSetting(respond({ nickname: '다운' })), ApiError);
+  await assert.rejects(fetchTermsSetting(respond({ terminologyEnabled: 'false' })), ApiError);
+
+  sent.length = 0;
+  await saveTermsSetting(false, respond({ terminologyEnabled: false }));
+  assert.deepEqual(sent, [['PATCH', '/api/me', '{"terminologyEnabled":false}']]);
+});
+
+test('용어 설명 설정은 빠르게 여러 번 바꿔도 마지막 값이 저장된다', async () => {
+  const sent = [];
+  let release;
+  const save = termsSaver(enabled => {
+    sent.push(enabled);
+    return new Promise(resolve => { release = resolve; });
+  });
+
+  // 첫 요청이 끝나기 전에 세 번 더 바꾼다. 중간 값은 보내지 않고 마지막 값만 이어서 보낸다.
+  save(false);
+  save(true);
+  save(false);
+  const done = save(true);
+  assert.deepEqual(sent, [false]);
+  release();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(sent, [false, true]);
+  release();
+  await done;
+  assert.deepEqual(sent, [false, true]);
+
+  // 마지막으로 보낸 값과 같아지면 다시 보내지 않는다.
+  const same = termsSaver(async enabled => { sent.push(enabled); });
+  sent.length = 0;
+  same(true);
+  await same(false);
+  assert.deepEqual(sent, [true, false]);
+});
+
+test('용어 설명 설정 저장이 실패해도 멈추지 않고, 다음에 바꾸면 다시 보낸다', async () => {
+  const sent = [];
+  let fail = true;
+  const save = termsSaver(async enabled => {
+    sent.push(enabled);
+    if (fail) throw new ApiError(0, null);
+  });
+
+  await assert.doesNotReject(save(false));
+  assert.deepEqual(sent, [false]);
+  fail = false;
+  await save(false);
+  assert.deepEqual(sent, [false, false]);
 });

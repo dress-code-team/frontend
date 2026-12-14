@@ -109,9 +109,9 @@ export async function requestImageJob(inputDesignId, requestKey, deps) {
   return data.jobId;
 }
 
-/** 이미지 생성 작업의 상태. 성공이면 만들어진 디자인 ID가, 실패면 errorCode가 있다. */
-export async function fetchImageJob(jobId, deps) {
-  const data = await request(`/image-generation-jobs/${jobId}`, {}, deps);
+/** 이미지 생성 작업의 상태. 성공이면 만들어진 디자인 ID가, 실패면 errorCode가 있다. signal로 요청을 중단할 수 있다. */
+export async function fetchImageJob(jobId, { signal, ...deps } = {}) {
+  const data = await request(`/image-generation-jobs/${jobId}`, { signal }, deps);
   const resultDesignId = data?.resultDesign?.designId;
   if (typeof data?.status !== 'string'
       || (data.status === 'SUCCEEDED' && !Number.isSafeInteger(resultDesignId))) {

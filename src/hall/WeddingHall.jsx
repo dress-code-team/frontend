@@ -46,6 +46,10 @@ export default function WeddingHall({ editing = false }) {
   // 취향 확인이 넘긴 designId와 requestKey를 그대로 넘겨야 기본 시안을 만든다.
   const proceed = () => (editing ? navigate(MY_PATH) : navigate(NEXT_PATH, { state: location.state }));
 
+  // 취향 확인으로 돌아갈 때는 직전에 낸 선택을 넘겨 다시 채우게 한다.
+  const back = () => (editing ? navigate(MY_PATH)
+    : navigate(CONFIRM_PATH, { state: { selections: location.state?.selections } }));
+
   const save = useRef(null);
   save.current ??= singleFlight(async input => {
     setSaving(true);
@@ -94,7 +98,7 @@ export default function WeddingHall({ editing = false }) {
   return (
     <section className="taste hall">
       <header>
-        <button type="button" onClick={() => navigate(editing ? MY_PATH : CONFIRM_PATH)} disabled={saving}
+        <button type="button" onClick={back} disabled={saving}
           aria-label={editing ? '마이페이지로' : '내 취향 확인으로'}>‹</button>
         <span>웨딩홀</span>
       </header>

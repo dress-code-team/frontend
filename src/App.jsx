@@ -6,6 +6,7 @@ import LoginButton from './auth/LoginButton.jsx';
 import RequireLogin from './auth/RequireLogin.jsx';
 import FittingFlow from './fitting/FittingFlow.jsx';
 import WeddingHall, { EDIT_PATH as HALL_EDIT_PATH, NEXT_PATH as BASE_PATH } from './hall/WeddingHall.jsx';
+import TabBar from './nav/TabBar.jsx';
 import TasteConfirm, { NEXT_PATH as HALL_PATH } from './taste/TasteConfirm.jsx';
 import TasteExplore, { NEXT_PATH as CONFIRM_PATH } from './taste/TasteExplore.jsx';
 
@@ -39,6 +40,18 @@ function Placeholder({ title }) {
   );
 }
 
+// 하단 탭으로는 갈 수 있지만 본문이 아직 없는 화면.
+function ComingSoon({ title }) {
+  return (
+    <>
+      <h1>{title}</h1>
+      <p>준비 중이에요.</p>
+    </>
+  );
+}
+
+const withTabs = (current, screen) => <RequireLogin>{screen}<TabBar current={current} /></RequireLogin>;
+
 export default function App() {
   return (
     <main>
@@ -49,7 +62,9 @@ export default function App() {
         <Route path={HALL_PATH} element={<RequireLogin><WeddingHall key="start" /></RequireLogin>} />
         <Route path={HALL_EDIT_PATH} element={<RequireLogin><WeddingHall key="edit" editing /></RequireLogin>} />
         <Route path={BASE_PATH} element={<RequireLogin><BaseDesign /></RequireLogin>} />
-        <Route path="/home" element={<RequireLogin><Placeholder title="홈" /></RequireLogin>} />
+        <Route path="/home" element={withTabs('home', <Placeholder title="홈" />)} />
+        <Route path="/report" element={withTabs('report', <ComingSoon title="취향 분석" />)} />
+        <Route path="/my" element={withTabs('my', <ComingSoon title="마이" />)} />
         <Route path="/fittings/new/*" element={<RequireLogin><FittingFlow /></RequireLogin>} />
         <Route path={CALLBACK_PATH} element={<GoogleCallback />} />
         <Route path="*" element={<><h1>페이지를 찾을 수 없습니다</h1><Link to="/">홈으로</Link></>} />

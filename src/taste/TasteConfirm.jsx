@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { fetchStyleTags, fetchSuggestedTags, saveBaseDesign, singleFlight } from './api.js';
 import { newRequestKey } from './base.js';
-import { initialSelections, saveFailureMessage, selectedDescriptions, selectedTagIds } from './confirm.js';
+import {
+  initialSelections, restoredSelections, saveFailureMessage, selectedDescriptions, selectedTagIds,
+} from './confirm.js';
 import Problem from './Problem.jsx';
 import Steps from './Steps.jsx';
 import { readTermsEnabled, writeTermsEnabled } from './terms.js';
 import './taste.css';
 
-/** 저장한 뒤 넘어갈 웨딩홀 화면. 저장한 디자인 ID와 이미지 생성 요청 키를 state로 넘기면 홀 화면이 기본 시안까지 전달한다. */
+/** 저장한 뒤 넘어갈 웨딩홀 화면. 저장한 디자인 ID와 이미지 생성 요청 키, 돌아올 때 되살릴 선택을 state로 넘기면 홀 화면이 기본 시안까지 전달한다. */
 export const NEXT_PATH = '/hall';
 /** 헤더의 뒤로. 취향 탐색을 다시 한다. */
 export const BACK_PATH = '/taste';
@@ -17,6 +19,8 @@ const UNKNOWN = '모르겠음';
 // context/design/screens/03-tags.png 배치.
 export default function TasteConfirm() {
   const navigate = useNavigate();
+  // 기본 시안 화면에서 돌아왔으면 직전에 낸 선택이 들어 있다.
+  const previous = useRef(useLocation().state?.selections);
   const [load, setLoad] = useState({ attempt: 0, data: null, error: null });
   const [selections, setSelections] = useState({});
   // 지난번에 고른 값으로 시작하고, 고른 적이 없으면 켠다.
@@ -35,7 +39,8 @@ export default function TasteConfirm() {
     Promise.all([fetchStyleTags(), fetchSuggestedTags()]).then(
       ([categories, summary]) => {
         if (ignored) return;
-        setSelections(initialSelections(categories, summary.suggested));
+        setSelections(restoredSelections(categories, previous.current)
+          ?? initialSelections(categories, summary.suggested));
         setLoad(previous => ({ ...previous, data: { categories, feedbackCount: summary.feedbackCount }, error: null }));
       },
       error => { if (!ignored) setLoad(previous => ({ ...previous, data: null, error })); },
@@ -44,7 +49,7 @@ export default function TasteConfirm() {
   }, [load.attempt]);
 
   const save = useRef(null);
-  save.current ??= singleFlight(async tagIds => {
+  save.current ??= singleFlight(async (tagIds, picked) => {
     setSaving(true);
     setNotice(null);
     let designId;
@@ -57,7 +62,7 @@ export default function TasteConfirm() {
       setSaving(false);
     }
     // 요청 키를 여기서 정해 넘기면, 다음 화면을 새로 고쳐도 이미지를 한 번만 만든다.
-    if (mounted.current) navigate(NEXT_PATH, { state: { designId, requestKey: newRequestKey() } });
+    if (mounted.current) navigate(NEXT_PATH, { state: { designId, requestKey: newRequestKey(), selections: picked } });
   });
 
   const categories = load.data?.categories;
@@ -79,7 +84,7 @@ export default function TasteConfirm() {
       setNotice({ empty: true });
       return;
     }
-    save.current(tagIds);
+    save.current(tagIds, selections);
   }
 
   const descriptions = categories ? selectedDescriptions(categories, selections) : [];

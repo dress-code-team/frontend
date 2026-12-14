@@ -1,4 +1,4 @@
-import { Link, Route, Routes } from 'react-router';
+import { Link, Outlet, Route, Routes } from 'react-router';
 import Home, { RecordPage } from './home/Home.jsx';
 import BaseDesign from './taste/BaseDesign.jsx';
 import GoogleCallback from './auth/GoogleCallback.jsx';
@@ -36,7 +36,7 @@ function ComingSoon({ title }) {
   );
 }
 
-const withTabs = (current, screen) => <RequireLogin>{screen}<TabBar current={current} /></RequireLogin>;
+const withTabs = (current, screen) => <>{screen}<TabBar current={current} /></>;
 
 export default function App() {
   return (
@@ -48,11 +48,13 @@ export default function App() {
         <Route path={HALL_PATH} element={<RequireLogin><WeddingHall key="start" /></RequireLogin>} />
         <Route path={HALL_EDIT_PATH} element={<RequireLogin><WeddingHall key="edit" editing /></RequireLogin>} />
         <Route path={BASE_PATH} element={<RequireLogin><BaseDesign /></RequireLogin>} />
-        <Route path="/home" element={withTabs('home', <Home />)} />
-        <Route path="/report" element={withTabs('report', <ComingSoon title="취향 분석" />)} />
-        <Route path="/my" element={withTabs('my', <ComingSoon title="마이" />)} />
+        <Route element={<RequireLogin><Outlet /></RequireLogin>}>
+          <Route path="/home" element={withTabs('home', <Home />)} />
+          <Route path="/fittings/:fittingId" element={withTabs('home', <RecordPage />)} />
+          <Route path="/report" element={withTabs('report', <ComingSoon title="취향 분석" />)} />
+          <Route path="/my" element={withTabs('my', <ComingSoon title="마이" />)} />
+        </Route>
         <Route path="/fittings/new/*" element={<RequireLogin><FittingFlow /></RequireLogin>} />
-        <Route path="/fittings/:fittingId" element={withTabs('home', <RecordPage />)} />
         <Route path={CALLBACK_PATH} element={<GoogleCallback />} />
         <Route path="*" element={<><h1>페이지를 찾을 수 없습니다</h1><Link to="/">홈으로</Link></>} />
       </Routes>

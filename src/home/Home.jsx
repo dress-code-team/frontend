@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import Problem from '../taste/Problem.jsx';
+import { NEXT_PATH as BASE_PATH } from '../hall/WeddingHall.jsx';
 import { loadBase, loadPhoto, loadRankings, loadRecord, photoPath } from './api.js';
 import './home.css';
 
@@ -61,7 +62,7 @@ function BaseCard() {
   if (error) return <Problem error={error} onRetry={retry}>기본 시안을 불러오지 못했어요.</Problem>;
   if (data === undefined) return <p role="status">기본 시안을 불러오는 중이에요.</p>;
   return (
-    <Link className="home-base" to={data ? '/base' : '/taste'}>
+    <Link className="home-base" to={data ? BASE_PATH : '/taste'}>
       <Thumbnail key={data?.imageUrl} url={data?.imageUrl} />
       <span>
         <small>내 취향 기본 시안</small>

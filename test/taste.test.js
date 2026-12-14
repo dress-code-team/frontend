@@ -271,11 +271,48 @@ test('작업이 끝날 때까지 상태를 다시 묻는다', async () => {
 
   assert.equal((await waitForJob(7, { ...options, fetchJob: async () => ({ status: 'FAILED', errorCode: 'INTERRUPTED' }) })).errorCode, 'INTERRUPTED');
   // 화면을 벗어났으면 더 묻지 않는다.
+  const leaving = new AbortController();
   let asked = 0;
-  assert.equal(await waitForJob(7, { ...options, isCancelled: () => asked > 0, fetchJob: async () => { asked += 1; return { status: 'RUNNING' }; } }), null);
+  assert.equal(await waitForJob(7, { ...options, signal: leaving.signal,
+    fetchJob: async () => { asked += 1; leaving.abort(); return { status: 'RUNNING' }; } }), null);
   assert.equal(asked, 1);
-  // 끝나지 않으면 정해진 횟수 뒤에 멈춘다.
-  assert.deepEqual(await waitForJob(7, { ...options, maxAttempts: 3, fetchJob: async () => ({ status: 'RUNNING' }) }), { timeout: true });
+  const left = new AbortController();
+  left.abort();
+  assert.equal(await waitForJob(7, { ...options, signal: left.signal, fetchJob: async () => { asked += 1; } }), null);
+  assert.equal(asked, 1);
+});
+
+test('정해진 시간이 지나면 응답을 기다리던 요청도 멈춘다', async () => {
+  // 계속 진행 중이라고만 답하는 경우.
+  let asked = 0;
+  assert.deepEqual(await waitForJob(7, { intervalMs: 5, timeoutMs: 40,
+    fetchJob: async () => { asked += 1; return { status: 'RUNNING' }; } }), { timeout: true });
+  assert.ok(asked > 1);
+
+  // 응답이 끝내 오지 않는 경우. 요청에 넘긴 signal로 중단을 알린다.
+  let signal;
+  const started = Date.now();
+  assert.deepEqual(await waitForJob(7, { timeoutMs: 40,
+    fetchJob: (jobId, options) => { signal = options.signal; return new Promise(() => {}); } }), { timeout: true });
+  assert.ok(Date.now() - started < 1000);
+  assert.equal(signal.aborted, true);
+
+  // 응답을 기다리는 중에 화면을 벗어나면 시간 초과가 아니라 중단이다.
+  const leaving = new AbortController();
+  setTimeout(() => leaving.abort(), 10);
+  assert.equal(await waitForJob(7, { timeoutMs: 5000, signal: leaving.signal,
+    fetchJob: (jobId, options) => new Promise((resolve, reject) => {
+      options.signal.addEventListener('abort', () => reject(new ApiError(0, null)));
+    }) }), null);
+});
+
+test('작업 상태 조회에 중단 신호를 넘긴다', async () => {
+  const controller = new AbortController();
+  let received;
+  const deps = { getStorage: () => ({ getItem: () => null }),
+    fetch: async (url, options) => { received = options.signal; return new Response(JSON.stringify({ success: true, data: { status: 'RUNNING' } })); } };
+  await fetchImageJob(7, { signal: controller.signal, ...deps });
+  assert.equal(received, controller.signal);
 });
 
 test('잠깐 끊긴 연결은 넘기고, 계속 끊기거나 다른 오류면 알린다', async () => {

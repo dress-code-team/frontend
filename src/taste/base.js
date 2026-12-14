@@ -14,29 +14,47 @@ export function readEntry(state) {
 }
 
 const wait = ms => new Promise(resolve => { setTimeout(resolve, ms); });
+const STOPPED = Symbol('stopped');
 
 /**
- * 작업이 끝날 때까지 상태를 다시 묻는다. 끝난 작업을 돌려주고, 화면을 벗어났으면 null,
- * 너무 오래 걸리면 { timeout: true }를 돌려준다. 연결이 잠깐 끊긴 것은 몇 번까지 넘긴다.
+ * 작업이 끝날 때까지 상태를 다시 묻는다. 끝난 작업을 돌려주고, 화면을 벗어났으면(signal) null,
+ * timeoutMs가 지나도 끝나지 않으면 { timeout: true }를 돌려준다. 연결이 잠깐 끊긴 것은 몇 번까지 넘긴다.
+ * 시간은 응답 횟수가 아니라 흐른 시간으로 재므로, 응답이 오지 않는 요청도 제때 멈춘다.
  */
 export async function waitForJob(jobId, {
-  fetchJob = fetchImageJob, sleep = wait, isCancelled = () => false,
-  intervalMs = 2000, maxAttempts = 150, maxErrors = 3,
+  fetchJob = fetchImageJob, sleep = wait, signal,
+  intervalMs = 2000, timeoutMs = 5 * 60 * 1000, maxErrors = 3,
 } = {}) {
-  let errors = 0;
-  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-    if (isCancelled()) return null;
-    try {
-      const job = await fetchJob(jobId);
-      errors = 0;
-      if (job.status === 'SUCCEEDED' || job.status === 'FAILED') return job;
-    } catch (error) {
-      errors += 1;
-      if (error.status !== 0 || errors >= maxErrors) throw error;
+  if (signal?.aborted) return null;
+  // 화면을 벗어나거나 시간이 다 되면 진행 중인 요청과 대기를 함께 멈춘다.
+  const limit = new AbortController();
+  let timedOut = false;
+  const leave = () => limit.abort();
+  signal?.addEventListener('abort', leave, { once: true });
+  const timer = setTimeout(() => { timedOut = true; limit.abort(); }, timeoutMs);
+  const stopped = new Promise(resolve => {
+    limit.signal.addEventListener('abort', () => resolve(STOPPED), { once: true });
+  });
+  try {
+    let errors = 0;
+    while (!limit.signal.aborted) {
+      try {
+        const job = await Promise.race([fetchJob(jobId, { signal: limit.signal }), stopped]);
+        if (job === STOPPED) break;
+        errors = 0;
+        if (job.status === 'SUCCEEDED' || job.status === 'FAILED') return job;
+      } catch (error) {
+        if (limit.signal.aborted) break;
+        errors += 1;
+        if (error.status !== 0 || errors >= maxErrors) throw error;
+      }
+      await Promise.race([sleep(intervalMs), stopped]);
     }
-    await sleep(intervalMs);
+    return timedOut ? { timeout: true } : null;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', leave);
   }
-  return isCancelled() ? null : { timeout: true };
 }
 
 /** 생성 실패 안내. 취향을 바꿔야 하는 경우(change)와 다시 시도하면 되는 경우를 구분한다. */

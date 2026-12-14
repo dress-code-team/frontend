@@ -22,15 +22,15 @@ export default function BaseDesign() {
   const [view, setView] = useState({ phase: inputDesignId ? 'waiting' : 'loading' });
 
   useEffect(() => {
-    let cancelled = false;
-    const show = next => { if (!cancelled) setView(next); };
+    const leaving = new AbortController();
+    const show = next => { if (!leaving.signal.aborted) setView(next); };
     (async () => {
       try {
         let designId;
         if (inputDesignId) {
           show({ phase: 'waiting' });
           const jobId = await requestImageJob(inputDesignId, requestKey);
-          const job = await waitForJob(jobId, { isCancelled: () => cancelled });
+          const job = await waitForJob(jobId, { signal: leaving.signal });
           if (!job) return;
           if (job.timeout) { show({ phase: 'slow' }); return; }
           if (job.status === 'FAILED') { show({ phase: 'failed', errorCode: job.errorCode }); return; }
@@ -45,7 +45,7 @@ export default function BaseDesign() {
         show({ phase: 'problem', error });
       }
     })();
-    return () => { cancelled = true; };
+    return () => leaving.abort();
   }, [inputDesignId, requestKey, attempt]);
 
   // 사용자가 고른 다시 만들기는 새 요청 키를 써서 새 작업이 된다. 키를 기록에 넣어 새로 고쳐도 다시 만들지 않는다.

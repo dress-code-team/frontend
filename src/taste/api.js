@@ -10,7 +10,7 @@ export class ApiError extends Error {
 }
 
 /** 공통 응답 형식에서 data만 꺼낸다. 실패하면 ApiError를 던진다. */
-async function request(path, options, deps) {
+export async function request(path, options, deps) {
   let response;
   try {
     response = await apiFetch(path, options, deps);

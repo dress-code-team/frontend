@@ -5,7 +5,8 @@ import { CALLBACK_PATH } from './auth/google.js';
 import LoginButton from './auth/LoginButton.jsx';
 import RequireLogin from './auth/RequireLogin.jsx';
 import FittingFlow from './fitting/FittingFlow.jsx';
-import TasteConfirm, { NEXT_PATH as BASE_PATH } from './taste/TasteConfirm.jsx';
+import WeddingHall, { EDIT_PATH as HALL_EDIT_PATH, NEXT_PATH as BASE_PATH } from './hall/WeddingHall.jsx';
+import TasteConfirm, { NEXT_PATH as HALL_PATH } from './taste/TasteConfirm.jsx';
 import TasteExplore, { NEXT_PATH as CONFIRM_PATH } from './taste/TasteExplore.jsx';
 
 // context/design/screens/01-login.png 배치. 상단 영역은 서비스 이미지가 들어갈 자리다.
@@ -45,6 +46,8 @@ export default function App() {
         <Route path="/" element={<Login />} />
         <Route path="/taste" element={<RequireLogin><TasteExplore /></RequireLogin>} />
         <Route path={CONFIRM_PATH} element={<RequireLogin><TasteConfirm /></RequireLogin>} />
+        <Route path={HALL_PATH} element={<RequireLogin><WeddingHall key="start" /></RequireLogin>} />
+        <Route path={HALL_EDIT_PATH} element={<RequireLogin><WeddingHall key="edit" editing /></RequireLogin>} />
         <Route path={BASE_PATH} element={<RequireLogin><BaseDesign /></RequireLogin>} />
         <Route path="/home" element={<RequireLogin><Placeholder title="홈" /></RequireLogin>} />
         <Route path="/fittings/new/*" element={<RequireLogin><FittingFlow /></RequireLogin>} />

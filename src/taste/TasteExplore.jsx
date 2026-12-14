@@ -69,7 +69,8 @@ export default function TasteExplore() {
     setChoices(previous => ({ ...previous, [target.designId]: preference }));
     const step = afterSave(position, total, mounted.current);
     if (step === 'next') setIndex(position + 1);
-    if (step === 'done') navigate(NEXT_PATH);
+    // 다 본 뒤 브라우저 뒤로를 눌러도 다른 구성의 탐색이 다시 시작되지 않게 기록을 바꿔 넣는다.
+    if (step === 'done') navigate(NEXT_PATH, { replace: true });
   });
   const imageStatus = design ? imageStatusOf(image, design.designId) : 'loading';
   const locked = !canChoose(imageStatus, saving);

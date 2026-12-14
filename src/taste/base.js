@@ -13,6 +13,22 @@ export function readEntry(state) {
     : null;
 }
 
+/** 시작 흐름에서 기본 시안 바로 앞에 있는 웨딩홀 화면. */
+export const HALL_PATH = '/hall';
+export const HOME_PATH = '/home';
+
+/**
+ * 헤더의 뒤로가 갈 곳. 시작 흐름으로 들어왔으면 바로 앞의 웨딩홀 화면이다.
+ * 같은 디자인 ID와 요청 키를 돌려주므로, 거기서 다시 넘어와도 이미지를 새로 만들지 않는다.
+ * 이미 만든 시안을 보러 들어왔으면 홈이다.
+ */
+export function backTarget(state) {
+  const entry = readEntry(state);
+  return entry
+    ? { path: HALL_PATH, label: '웨딩홀로', state: { ...entry, selections: state.selections } }
+    : { path: HOME_PATH, label: '홈으로' };
+}
+
 const wait = ms => new Promise(resolve => { setTimeout(resolve, ms); });
 const STOPPED = Symbol('stopped');
 

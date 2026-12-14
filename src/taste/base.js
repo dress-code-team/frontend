@@ -57,6 +57,15 @@ export async function waitForJob(jobId, {
   }
 }
 
+/**
+ * 다시 불러올 때 쓸 이미지 주소. 실패한 응답을 브라우저가 기억해 두었을 수 있어 주소를 조금 바꾼다.
+ * 처음에는 원래 주소 그대로 써서 저장된 이미지를 다시 받지 않는다.
+ */
+export function imageSource(imageUrl, attempt) {
+  if (attempt === 0) return imageUrl;
+  return `${imageUrl}${imageUrl.includes('?') ? '&' : '?'}retry=${attempt}`;
+}
+
 /** 생성 실패 안내. 취향을 바꿔야 하는 경우(change)와 다시 시도하면 되는 경우를 구분한다. */
 export function generationFailure(errorCode) {
   if (errorCode === 'CONTENT_REJECTED') {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { fetchDesign, fetchLatestBaseDesignId, requestImageJob } from './api.js';
-import { generationFailure, newRequestKey, readEntry, waitForJob } from './base.js';
+import { generationFailure, imageSource, newRequestKey, readEntry, waitForJob } from './base.js';
 import Problem from './Problem.jsx';
 import Steps from './Steps.jsx';
 import './taste.css';
@@ -105,26 +105,48 @@ export default function BaseDesign() {
         </>
       )}
       {view.phase === 'done' && (
-        <>
-          <h1>내 취향으로 기본 시안을 만들었어요</h1>
-          <p>입어본 드레스와 얼마나 맞는지 이 시안으로 비교해요</p>
-          <figure className="canvas">
-            <img src={design.imageUrl} alt={`${design.labels.join(', ')} 기본 시안`} />
-            <figcaption>비슷한 느낌의 참고 이미지</figcaption>
-          </figure>
-          <ul className="tags" aria-label="고른 취향">
-            {design.labels.map(label => <li key={label}>{label}</li>)}
-          </ul>
-          {design.inputDesignId != null && (
-            <div className="again">
-              <p>마음에 들지 않으세요?<br />다시 만들까요?</p>
-              <button type="button" onClick={() => generate(design.inputDesignId)}>다시 만들기</button>
-            </div>
-          )}
-          <small>모르겠음으로 남긴 분류는 일치율에서 빼요</small>
-          <Link className="primary" to={HOME_PATH}>홈으로 가기</Link>
-        </>
+        <Finished key={design.designId} design={design} onAgain={() => generate(design.inputDesignId)} />
       )}
     </section>
+  );
+}
+
+// 만들어진 시안. 이미지 파일을 받지 못하면 새로 만들지 않고 같은 이미지를 다시 불러온다.
+function Finished({ design, onAgain }) {
+  const [image, setImage] = useState({ failed: false, attempt: 0 });
+  return (
+    <>
+      <h1>{image.failed ? '기본 시안 이미지를 불러오지 못했어요' : '내 취향으로 기본 시안을 만들었어요'}</h1>
+      {image.failed ? (
+        <div className="problem" role="alert">
+          <p>만들어 둔 시안은 그대로 있어요. 이미지만 다시 불러와 주세요.</p>
+          <button type="button" onClick={() => setImage(previous => ({ failed: false, attempt: previous.attempt + 1 }))}>
+            이미지 다시 불러오기
+          </button>
+        </div>
+      ) : (
+        <>
+          <p>입어본 드레스와 얼마나 맞는지 이 시안으로 비교해요</p>
+          <figure className="canvas">
+            <img key={image.attempt} src={imageSource(design.imageUrl, image.attempt)}
+              alt={`${design.labels.join(', ')} 기본 시안`}
+              onError={() => setImage(previous => ({ ...previous, failed: true }))} />
+            <figcaption>비슷한 느낌의 참고 이미지</figcaption>
+          </figure>
+        </>
+      )}
+      <ul className="tags" aria-label="고른 취향">
+        {design.labels.map(label => <li key={label}>{label}</li>)}
+      </ul>
+      {/* 다시 불러와도 안 되면 파일이 없는 것일 수 있어, 그때는 다시 만들 수 있게 한다. */}
+      {design.inputDesignId != null && (!image.failed || image.attempt > 0) && (
+        <div className="again">
+          <p>마음에 들지 않으세요?<br />다시 만들까요?</p>
+          <button type="button" onClick={onAgain}>다시 만들기</button>
+        </div>
+      )}
+      <small>모르겠음으로 남긴 분류는 일치율에서 빼요</small>
+      <Link className="primary" to={HOME_PATH}>홈으로 가기</Link>
+    </>
   );
 }

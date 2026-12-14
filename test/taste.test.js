@@ -5,7 +5,7 @@ import {
   ApiError, fetchCuratedDesigns, fetchDesign, fetchImageJob, fetchLatestBaseDesignId, fetchStyleTags, fetchSuggestedTags,
   requestImageJob, saveBaseDesign, saveFeedback, singleFlight,
 } from '../src/taste/api.js';
-import { generationFailure, newRequestKey, readEntry, waitForJob } from '../src/taste/base.js';
+import { generationFailure, imageSource, newRequestKey, readEntry, waitForJob } from '../src/taste/base.js';
 import { initialSelections, saveFailureMessage, selectedDescriptions, selectedTagIds } from '../src/taste/confirm.js';
 import { TERMS_KEY, readTermsEnabled, writeTermsEnabled } from '../src/taste/terms.js';
 import { afterSave, canChoose, imageStatusOf, resetImage } from '../src/taste/flow.js';
@@ -356,4 +356,10 @@ test('용어 설명은 고른 값으로 시작하고, 고른 적이 없으면 �
   const broken = () => { throw new Error('blocked'); };
   assert.equal(readTermsEnabled(broken), true);
   assert.doesNotThrow(() => writeTermsEnabled(false, broken));
+});
+
+test('이미지를 다시 불러올 때만 주소를 바꾼다', () => {
+  assert.equal(imageSource('http://x/files/designs/a.webp', 0), 'http://x/files/designs/a.webp');
+  assert.equal(imageSource('http://x/files/designs/a.webp', 2), 'http://x/files/designs/a.webp?retry=2');
+  assert.equal(imageSource('http://x/a.webp?v=1', 1), 'http://x/a.webp?v=1&retry=1');
 });

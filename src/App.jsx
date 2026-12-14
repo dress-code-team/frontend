@@ -1,4 +1,5 @@
-import { Link, Route, Routes, useLocation } from 'react-router';
+import { Link, Route, Routes } from 'react-router';
+import Home, { RecordPage } from './home/Home.jsx';
 import BaseDesign from './taste/BaseDesign.jsx';
 import GoogleCallback from './auth/GoogleCallback.jsx';
 import { CALLBACK_PATH } from './auth/google.js';
@@ -23,21 +24,6 @@ function Login() {
   );
 }
 
-// 화면이 만들어지기 전까지 로그인 후 도착 위치만 잡아 둔다.
-function Placeholder({ title }) {
-  const { login, fittingSaved, cleanupFailed } = useLocation().state ?? {};
-  return (
-    <>
-      <h1>{title}</h1>
-      {fittingSaved && <p role="status">드레스 기록을 저장했어요.</p>}
-      {cleanupFailed && <p role="alert">임시 초안이 남아 있을 수 있어요. 같은 기록을 다시 저장하지 않도록 확인해 주세요.</p>}
-      {login && <p role="status">{login.nickname}님, {login.isNewUser ? '가입을 환영합니다.' : '다시 오셨네요.'}</p>}
-      <p>화면을 준비하고 있습니다.</p>
-      <Link to="/fittings/new">드레스 기록하기</Link>
-    </>
-  );
-}
-
 export default function App() {
   return (
     <main>
@@ -46,8 +32,9 @@ export default function App() {
         <Route path="/taste" element={<RequireLogin><TasteExplore /></RequireLogin>} />
         <Route path={CONFIRM_PATH} element={<RequireLogin><TasteConfirm /></RequireLogin>} />
         <Route path={BASE_PATH} element={<RequireLogin><BaseDesign /></RequireLogin>} />
-        <Route path="/home" element={<RequireLogin><Placeholder title="홈" /></RequireLogin>} />
+        <Route path="/home" element={<RequireLogin><Home /></RequireLogin>} />
         <Route path="/fittings/new/*" element={<RequireLogin><FittingFlow /></RequireLogin>} />
+        <Route path="/fittings/:fittingId" element={<RequireLogin><RecordPage /></RequireLogin>} />
         <Route path={CALLBACK_PATH} element={<GoogleCallback />} />
         <Route path="*" element={<><h1>페이지를 찾을 수 없습니다</h1><Link to="/">홈으로</Link></>} />
       </Routes>

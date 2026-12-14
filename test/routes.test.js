@@ -180,7 +180,7 @@ const tabLinks = html => [...(html.match(/<nav class="tabbar"[^]*?<\/nav>/)?.[0]
 test('하단 탭 네 개를 보여주고 현재 탭만 표시한다', () => {
   const paths = ['/home', '/fittings/new', '/report', '/my'];
   withTokens(JSON.stringify({ accessToken: 'a', userId: 1 }), () => {
-    for (const [path, current] of [...paths.map(p => [p, p]), ['/fittings/new/review', '/fittings/new']]) {
+    for (const [path, current] of [...paths.map(p => [p, p]), ['/fittings/new/review', '/fittings/new'], ['/fittings/17', '/home']]) {
       assert.deepEqual(tabLinks(render(path)), paths.map(href => ({ href, current: href === current })), path);
     }
   }, JSON.stringify({ shopName: '테스트샵', tags: {}, freeText: '', help: true }));
@@ -202,7 +202,7 @@ test('로그인 전 화면과 취향 탐색에는 하단 탭이 없다', () => {
     });
   }
   withTokens(null, () => {
-    for (const path of ['/home', '/fittings/new', '/report', '/my']) {
+    for (const path of ['/home', '/fittings/new', '/fittings/17', '/report', '/my']) {
       assert.doesNotMatch(render(path), /class="tabbar"|준비 중/, path);
     }
   });

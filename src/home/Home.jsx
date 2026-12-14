@@ -157,7 +157,7 @@ function Record({ id }) {
         : <>
           <div className="dress-row"><Summary item={data} /></div>
           {data.likedText && <><h2>좋았던 점</h2><p>{data.likedText}</p></>}
-          {data.dislikedText && <><h2>아쉬웠던 점</h2><p>{data.dislikedText}</p></>}
+          {data.dislikedText && <><h2>싫었던 점</h2><p>{data.dislikedText}</p></>}
         </>}
     </section>
   );

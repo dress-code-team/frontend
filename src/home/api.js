@@ -46,7 +46,8 @@ export async function loadRecord(id, signal, deps) {
   if (!/^[1-9]\d*$/.test(id)) throw Object.assign(new Error('잘못된 기록 번호'), { status: 404 });
   const data = await read('/fittings/' + id, signal, deps);
   if (!validSummary(data) || String(data.fittingId) !== id) throw new Error('피팅 기록 오류');
-  return data;
+  // 목록과 달리 상세 응답은 참고 이미지와 첨부 사진을 따로 내려준다.
+  return { ...data, imageUrl: data.imageUrl ?? photoPath(data.photos?.[0]?.url) };
 }
 
 // 주소에 포함된 호스트로 인증 정보를 전달하지 않고 API 프록시에서만 사진을 읽는다.

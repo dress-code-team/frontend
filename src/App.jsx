@@ -49,7 +49,7 @@ export default function App() {
         <Route path="/report" element={withTabs('report', <ComingSoon title="취향 분석" />)} />
         <Route path="/my" element={withTabs('my', <ComingSoon title="마이" />)} />
         <Route path="/fittings/new/*" element={<RequireLogin><FittingFlow /></RequireLogin>} />
-        <Route path="/fittings/:fittingId" element={<RequireLogin><RecordPage /></RequireLogin>} />
+        <Route path="/fittings/:fittingId" element={withTabs('home', <RecordPage />)} />
         <Route path={CALLBACK_PATH} element={<GoogleCallback />} />
         <Route path="*" element={<><h1>페이지를 찾을 수 없습니다</h1><Link to="/">홈으로</Link></>} />
       </Routes>

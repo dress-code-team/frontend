@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { TOKEN_KEY } from '../src/auth/google.js';
-import { ApiError, fetchCuratedDesigns, saveFeedback, singleFlight } from '../src/taste/api.js';
+import {
+  ApiError, fetchCuratedDesigns, fetchStyleTags, fetchSuggestedTags, saveBaseDesign, saveFeedback, singleFlight,
+} from '../src/taste/api.js';
 import { afterSave, canChoose, imageStatusOf, resetImage } from '../src/taste/flow.js';
 
 const getStorage = () => ({ getItem: key => (key === TOKEN_KEY ? JSON.stringify({ accessToken: 'token' }) : null) });
@@ -118,4 +120,59 @@ test('저장한 뒤 다음 장이나 다음 화면으로 가고, 화면을 벗�
   assert.equal(afterSave(0, 1, true), 'done');
   assert.equal(afterSave(4, 5, false), 'stay');
   assert.equal(afterSave(0, 5, false), 'stay');
+});
+
+const categories = [
+  { categoryCode: 'SILHOUETTE', label: '전체 스타일', tags: [
+    { tagId: 11, label: 'A라인', description: '허리에서 아래로 퍼져요.' },
+    { tagId: 12, label: '벨라인', description: null },
+  ] },
+  { categoryCode: 'MATERIAL', label: '소재', tags: [{ tagId: 23, label: '레이스', description: null }] },
+];
+
+test('태그 사전을 화면에 쓸 형태로 바꾼다', async () => {
+  const { calls, deps } = respond(200, ok({ categories: [
+    { categoryCode: 'SILHOUETTE', label: '전체 스타일', description: null, tags: [
+      { tagId: 11, code: 'A_LINE', label: 'A라인', description: ' 허리에서 아래로 퍼져요. ' },
+      { tagId: 12, code: 'BALL', label: '벨라인', description: null },
+      { tagId: '13', label: '머메이드' },
+      { tagId: 14 },
+    ] },
+    { categoryCode: 'MATERIAL', label: '소재', tags: [{ tagId: 23, label: '레이스', description: '  ' }] },
+    { categoryCode: 'NECKLINE', label: '목선', tags: [] },
+    { label: '어깨', tags: [{ tagId: 41, label: '오프숄더' }] },
+  ] }));
+
+  assert.deepEqual(await fetchStyleTags(deps), categories);
+  assert.equal(calls[0].url, '/api/style-tags');
+
+  for (const body of [ok({}), ok({ categories: [] }), ok({ categories: [{ categoryCode: 'X', label: 'x', tags: [] }] })]) {
+    await assert.rejects(fetchStyleTags(respond(200, body).deps), error => error instanceof ApiError);
+  }
+});
+
+test('탐색 결과에서 미리 채울 태그만 꺼낸다', async () => {
+  const { calls, deps } = respond(200, ok({ feedbackCount: 5, categories: [
+    { categoryCode: 'SILHOUETTE', suggestedTagId: 11, tags: [] },
+    { categoryCode: 'MATERIAL', suggestedTagId: null, tags: [] },
+    { categoryCode: 'NECKLINE', suggestedTagId: '31', tags: [] },
+  ] }));
+
+  assert.deepEqual(await fetchSuggestedTags(deps), { feedbackCount: 5, suggested: { SILHOUETTE: 11 } });
+  assert.equal(calls[0].url, '/api/feedbacks/summary');
+  assert.deepEqual(await fetchSuggestedTags(respond(200, ok({ categories: [] })).deps), { feedbackCount: 0, suggested: {} });
+  await assert.rejects(fetchSuggestedTags(respond(200, ok({})).deps), error => error instanceof ApiError);
+});
+
+test('고른 태그를 기본 시안 입력으로 저장하고 디자인 ID를 받는다', async () => {
+  const { calls, deps } = respond(201, { success: true, code: 'COMMON201', message: '', data: { designId: 9, usage: 'BASE' } });
+
+  assert.equal(await saveBaseDesign([11, 23], deps), 9);
+  assert.equal(calls[0].url, '/api/designs');
+  assert.equal(calls[0].options.method, 'POST');
+  assert.deepEqual(JSON.parse(calls[0].options.body), { usage: 'BASE', tagIds: [11, 23] });
+
+  await assert.rejects(saveBaseDesign([11], respond(400, { success: false, code: 'DESIGN4001' }).deps),
+    error => error.status === 400 && error.code === 'DESIGN4001');
+  await assert.rejects(saveBaseDesign([11], respond(201, { success: true, data: {} }).deps), error => error instanceof ApiError);
 });

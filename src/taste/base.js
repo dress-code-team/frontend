@@ -1,3 +1,4 @@
+import { TOKEN_KEY } from '../auth/google.js';
 import { fetchImageJob } from './api.js';
 
 /** 이미지 생성 요청 키. 사용자가 만들기를 한 번 누를 때마다 하나를 쓴다. */
@@ -11,6 +12,53 @@ export function readEntry(state) {
   return Number.isSafeInteger(designId) && typeof requestKey === 'string' && requestKey
     ? { designId, requestKey }
     : null;
+}
+
+const PENDING_KEY = 'base-pending';
+const sessionStore = () => window.sessionStorage;
+
+// 로그인한 사용자별로 따로 둔다. 같은 탭에서 다른 계정으로 들어와도 남의 요청을 이어 보지 않는다.
+function pendingKey(storage) {
+  const userId = JSON.parse(storage.getItem(TOKEN_KEY))?.userId;
+  return Number.isSafeInteger(userId) ? `${PENDING_KEY}:${userId}` : null;
+}
+
+/**
+ * 아직 끝나지 않은 생성 요청을 기억한다. 만드는 동안 다른 화면에 다녀오면 앞 화면이 넘긴 값이 사라지므로,
+ * 돌아왔을 때 같은 요청 키로 이어 보려고 둔다. 저장소를 쓸 수 없으면 기억하지 않는다.
+ */
+export function rememberPending({ designId, requestKey, selections }, getStorage = sessionStore) {
+  try {
+    const storage = getStorage();
+    const key = pendingKey(storage);
+    if (key) storage.setItem(key, JSON.stringify({ designId, requestKey, selections }));
+  } catch {
+    // 기억하지 못해도 이 화면에서는 그대로 만든다.
+  }
+}
+
+/** 기억해 둔 생성 요청. 없거나 형식이 맞지 않으면 null. */
+export function readPending(getStorage = sessionStore) {
+  try {
+    const storage = getStorage();
+    const key = pendingKey(storage);
+    const saved = key ? JSON.parse(storage.getItem(key)) : null;
+    const entry = readEntry(saved);
+    return entry ? { ...entry, selections: saved.selections } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 시안이 완성됐거나 생성이 실패로 끝나 더 이어 볼 것이 없을 때 지운다. */
+export function forgetPending(getStorage = sessionStore) {
+  try {
+    const storage = getStorage();
+    const key = pendingKey(storage);
+    if (key) storage.removeItem(key);
+  } catch {
+    // 지우지 못해도 다음에 같은 요청 키로 물으면 끝난 작업이 돌아온다.
+  }
 }
 
 /** 시작 흐름에서 기본 시안 바로 앞에 있는 웨딩홀 화면. */

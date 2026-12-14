@@ -23,10 +23,12 @@ function Login() {
 
 // 화면이 만들어지기 전까지 로그인 후 도착 위치만 잡아 둔다.
 function Placeholder({ title }) {
-  const login = useLocation().state?.login;
+  const { login, fittingSaved, cleanupFailed } = useLocation().state ?? {};
   return (
     <>
       <h1>{title}</h1>
+      {fittingSaved && <p role="status">드레스 기록을 저장했어요.</p>}
+      {cleanupFailed && <p role="alert">임시 초안이 남아 있을 수 있어요. 같은 기록을 다시 저장하지 않도록 확인해 주세요.</p>}
       {login && <p role="status">{login.nickname}님, {login.isNewUser ? '가입을 환영합니다.' : '다시 오셨네요.'}</p>}
       <p>화면을 준비하고 있습니다.</p>
       <Link to="/fittings/new">드레스 기록하기</Link>

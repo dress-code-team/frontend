@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
+import { apiFetch } from '../auth/api.js';
 import { TOKEN_KEY } from '../auth/google.js';
-import { Link, Navigate, Route, Routes, useNavigate } from 'react-router';
+import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 import './fitting.css';
+import { createFitting, reviewFields, reviewLimit, TagLookupError, validRating } from './review.js';
 
-// 사전 데이터 확정 전에는 화면용 이름만 보관하고 임시 ID는 전송하지 않는다.
+// 기존 초안의 분류와 선택지 이름을 저장 시 서버 사전의 ID로 변환한다.
 const groups = [
   ['전체 스타일', ['A라인', '벨라인', '머메이드', '슬림', '엠파이어']],
   ['소재', ['실크', '새틴', '레이스', '튤', '미카도']],
@@ -29,7 +31,7 @@ function draftOwner() {
 }
 
 function restoreDraft(key) {
-  const empty = { shopName: '', tags: {}, freeText: '', help: true };
+  const empty = { shopName: '', tags: {}, freeText: '', help: true, ...reviewFields({}) };
   if (!key) return empty;
   try {
     const saved = JSON.parse(window.sessionStorage.getItem(key));
@@ -41,7 +43,7 @@ function restoreDraft(key) {
       const value = saved.tags?.[group];
       if (options.includes(value)) tags[group] = value;
     }
-    return { shopName: saved.shopName, freeText: saved.freeText, help: saved.help, tags };
+    return { shopName: saved.shopName, freeText: saved.freeText, help: saved.help, tags, ...reviewFields(saved) };
   } catch {
     return empty;
   }
@@ -107,16 +109,101 @@ function FittingForm({ draft, update }) {
   );
 }
 
-function Review({ draft }) {
+function Review({ draft, update, owner, lockRoute }) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const pending = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [needsLogin, setNeedsLogin] = useState(false);
+  const tags = Object.values(draft.tags).filter(Boolean).join(' · ');
   if (!draft.shopName.trim()) return <Navigate to="/fittings/new" replace />;
+
+  async function submit(event) {
+    event.preventDefault();
+    if (pending.current) return;
+    if (!validRating(draft.rating)) {
+      setError('별점을 선택해 주세요.');
+      event.currentTarget.elements.rating[0].focus();
+      return;
+    }
+    if (!owner || draftOwner()?.key !== owner.key) {
+      setNeedsLogin(true);
+      setError('로그인 정보를 확인할 수 없어요. 다시 로그인해 주세요.');
+      return;
+    }
+    const form = event.currentTarget;
+    pending.current = true;
+    lockRoute(location);
+    setSaving(true);
+    setError('');
+    try {
+      // 태그 사전 응답을 기다리는 동안 계정이 바뀌면 저장하지 않는다.
+      const response = await createFitting(draft, (path, options) =>
+        draftOwner()?.key === owner.key ? apiFetch(path, options) : { status: 401 });
+      if (response.status === 201) {
+        // 저장소 오류가 나더라도 완료된 요청을 다시 보내지 않는다.
+        let cleanupFailed = false;
+        try {
+          const storage = window.sessionStorage;
+          if (form.isConnected || storage.getItem(owner.key) === JSON.stringify(draft)) {
+            storage.removeItem(owner.key);
+          }
+        } catch {
+          cleanupFailed = true;
+        }
+        if (form.isConnected) navigate('/home', { replace: true, state: { fittingSaved: true, cleanupFailed } });
+      } else if (response.status === 401) {
+        setNeedsLogin(true);
+        setError('로그인이 만료됐어요. 다시 로그인해 주세요.');
+      } else if (response.status === 400) {
+        setError('샵 이름과 평가 내용을 확인해 주세요.');
+      } else {
+        setError('저장하지 못했어요. 잠시 후 다시 시도해 주세요.');
+      }
+    } catch (error) {
+      setError(error instanceof TagLookupError ? error.message
+        : '저장 결과를 확인하지 못했어요. 네트워크 연결을 확인해 주세요.');
+    } finally {
+      lockRoute(null);
+      pending.current = false;
+      setSaving(false);
+    }
+  }
+
   return (
-    <>
-      <header><Link to="/fittings/new" replace aria-label="기록으로 돌아가기">‹</Link>드레스 평가</header>
-      <h1>{draft.shopName}</h1>
-      <p>{Object.values(draft.tags).filter(Boolean).join(' · ')}</p>
-      <p>{draft.freeText}</p>
-      <p>평가와 저장 기능을 준비하고 있어요.</p>
-    </>
+    <form onSubmit={submit} className="review" aria-busy={saving}>
+      <header>{!saving && <Link to="/fittings/new" replace aria-label="기록으로 돌아가기">‹</Link>}드레스 평가</header>
+      <div className="summary">
+        <h1>{draft.shopName.trim()}</h1>
+        {draft.freeText && <p>{draft.freeText}</p>}
+        {tags && <p>선택한 태그 · {tags}</p>}
+      </div>
+      <fieldset disabled={saving}>
+        <legend>별점</legend>
+        <div className="stars">
+          {[1, 2, 3, 4, 5].map(score => (
+            <label key={score}>
+              <input type="radio" name="rating" value={score} aria-label={score + '점'}
+                checked={draft.rating === score} onChange={() => { update({ rating: score }); setError(''); }} />
+              <span aria-hidden="true">{score <= draft.rating ? '★' : '☆'}</span>
+            </label>
+          ))}
+          <strong>{draft.rating ? draft.rating + '점' : '선택 전'}</strong>
+        </div>
+      </fieldset>
+      {['likedText', 'dislikedText'].map(key => (
+        <div key={key}>
+          <label htmlFor={key}>{key === 'likedText' ? '좋았던 점' : '싫었던 점'} (선택)</label>
+          <textarea id={key} rows={3} disabled={saving} value={draft[key]}
+            placeholder={key === 'likedText' ? '예) 허리선이 예쁘고 가벼웠어요' : '예) 소매가 조금 답답했어요'}
+            onChange={e => update({ [key]: [...e.target.value].slice(0, reviewLimit).join('') })} />
+          <small>{[...draft[key]].length} / {reviewLimit}</small>
+        </div>
+      ))}
+      {error && <p role="alert">{error} {needsLogin && <Link to="/">로그인 화면</Link>}</p>}
+      <button type="submit" disabled={saving}>{saving ? '저장 중…' : '저장하고 홈으로'}</button>
+    </form>
   );
 }
 
@@ -126,6 +213,9 @@ export default function FittingFlow() {
 }
 
 function DraftEditor({ owner }) {
+  // 저장 중 브라우저 뒤로 가기로 08과 09를 오가도 제출 상태를 유지한다.
+  const [lockedRoute, lockRoute] = useState(null);
+  const location = useLocation();
   const [draft, setDraft] = useState(() => restoreDraft(owner?.key));
   const [saveFailed, setSaveFailed] = useState(false);
   useEffect(() => {
@@ -153,9 +243,9 @@ function DraftEditor({ owner }) {
     <section className="fitting">
       {!owner && <p role="alert">초안을 임시 저장하려면 다시 로그인해 주세요.</p>}
       {saveFailed && <p role="alert">임시 저장을 할 수 없어요. 새로고침하면 입력한 내용이 사라질 수 있어요.</p>}
-      <Routes>
+      <Routes location={lockedRoute ?? location}>
         <Route index element={<FittingForm draft={draft} update={update} />} />
-        <Route path="review" element={<Review draft={draft} />} />
+        <Route path="review" element={<Review draft={draft} update={update} owner={owner} lockRoute={lockRoute} />} />
         <Route path="*" element={<Navigate to="/fittings/new" replace />} />
       </Routes>
     </section>

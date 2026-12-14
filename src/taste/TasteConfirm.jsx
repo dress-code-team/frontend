@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { fetchStyleTags, fetchSuggestedTags, saveBaseDesign, singleFlight } from './api.js';
+import {
+  fetchStyleTags, fetchSuggestedTags, fetchTermsSetting, saveBaseDesign, saveTermsSetting, singleFlight,
+} from './api.js';
 import { newRequestKey } from './base.js';
 import {
   initialSelections, restoredSelections, saveFailureMessage, selectedDescriptions, selectedTagIds,
 } from './confirm.js';
 import Problem from './Problem.jsx';
 import Steps from './Steps.jsx';
-import { readTermsEnabled, writeTermsEnabled } from './terms.js';
+import { readTermsEnabled, termsSaver, writeTermsEnabled } from './terms.js';
 import './taste.css';
 
 /** 저장한 뒤 넘어갈 기본 시안 화면. 저장한 디자인 ID와 이미지 생성 요청 키, 돌아올 때 되살릴 선택을 state로 넘긴다. */
@@ -23,8 +25,11 @@ export default function TasteConfirm() {
   const previous = useRef(useLocation().state?.selections);
   const [load, setLoad] = useState({ attempt: 0, data: null, error: null });
   const [selections, setSelections] = useState({});
-  // 지난번에 고른 값으로 시작하고, 고른 적이 없으면 켠다.
+  // 회원 정보를 읽기 전에는 이 브라우저에 남긴 값으로 시작하고, 남긴 값이 없으면 켠다.
   const [help, setHelp] = useState(readTermsEnabled);
+  const helpChanged = useRef(false);
+  const saveHelp = useRef(null);
+  saveHelp.current ??= termsSaver(saveTermsSetting);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState(null);
   const mounted = useRef(false);
@@ -32,6 +37,21 @@ export default function TasteConfirm() {
   useEffect(() => {
     mounted.current = true;
     return () => { mounted.current = false; };
+  }, []);
+
+  // 회원 정보에 저장된 값이 기준이다. 읽지 못하면 위의 값을 그대로 쓰고 화면은 막지 않는다.
+  useEffect(() => {
+    let ignored = false;
+    fetchTermsSetting().then(
+      enabled => {
+        // 읽는 동안 사용자가 토글을 바꿨으면 그 값이 더 새롭다.
+        if (ignored || helpChanged.current) return;
+        setHelp(enabled);
+        writeTermsEnabled(enabled);
+      },
+      () => {},
+    );
+    return () => { ignored = true; };
   }, []);
 
   useEffect(() => {
@@ -68,8 +88,10 @@ export default function TasteConfirm() {
   const categories = load.data?.categories;
 
   function toggleHelp(enabled) {
+    helpChanged.current = true;
     setHelp(enabled);
     writeTermsEnabled(enabled);
+    saveHelp.current(enabled);
   }
 
   function select(categoryCode, tagId) {

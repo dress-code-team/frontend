@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { apiFetch } from '../auth/api.js';
+import { apiFetch, fallbackSessionId } from '../auth/api.js';
 import { TOKEN_KEY } from '../auth/google.js';
 import TabBar from '../nav/TabBar.jsx';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
@@ -28,7 +28,7 @@ function draftOwner() {
     if (Number.isSafeInteger(session.userId) && session.userId > 0) {
       return { key: `fitting-draft-v2:${session.userId}` };
     }
-    const id = session.draftSessionId || crypto.randomUUID();
+    const id = session.draftSessionId || fallbackSessionId();
     return { key: `fitting-draft-v2:session:${id}`, id };
   } catch {
     return null;

@@ -79,7 +79,7 @@ test('분석 요청 접수와 중복, 서버 오류, 통신 실패가 피팅 재
     assert.equal(path, '/taste-reports');
     assert.equal(options.method, 'POST');
     assert.equal(options.body, undefined);
-    return Response.json({ data: { reportId: 1 } }, { status: 202 });
+    return Response.json({ success: true, data: { reportId: 1, status: 'PENDING' } }, { status: 202 });
   });
   assert.match(notice, /시작/);
   assert.match(await requestReport(() => new Response(null, { status: 409 })), /이미/);

@@ -8,6 +8,16 @@ export function initialSelections(categories, suggested) {
   return selections;
 }
 
+/**
+ * 기본 시안 화면에서 돌아왔을 때 직전에 낸 선택. 지금 선택지에 없는 값은 모르겠음으로 두고,
+ * 되살릴 것이 하나도 없으면 null을 돌려줘 탐색 결과로 채우게 한다.
+ */
+export function restoredSelections(categories, previous) {
+  if (previous === null || typeof previous !== 'object') return null;
+  const selections = initialSelections(categories, previous);
+  return Object.values(selections).some(tagId => tagId != null) ? selections : null;
+}
+
 /** 저장할 태그 ID. 모르겠음으로 둔 분류는 빼고 분류 순서대로 보낸다. */
 export function selectedTagIds(categories, selections) {
   return categories

@@ -6,7 +6,9 @@ import {
   requestImageJob, saveBaseDesign, saveFeedback, singleFlight,
 } from '../src/taste/api.js';
 import { generationFailure, imageSource, newRequestKey, readEntry, waitForJob } from '../src/taste/base.js';
-import { initialSelections, saveFailureMessage, selectedDescriptions, selectedTagIds } from '../src/taste/confirm.js';
+import {
+  initialSelections, restoredSelections, saveFailureMessage, selectedDescriptions, selectedTagIds,
+} from '../src/taste/confirm.js';
 import { TERMS_KEY, readTermsEnabled, writeTermsEnabled } from '../src/taste/terms.js';
 import { afterSave, canChoose, imageStatusOf, resetImage } from '../src/taste/flow.js';
 
@@ -362,4 +364,13 @@ test('이미지를 다시 불러올 때만 주소를 바꾼다', () => {
   assert.equal(imageSource('http://x/files/designs/a.webp', 0), 'http://x/files/designs/a.webp');
   assert.equal(imageSource('http://x/files/designs/a.webp', 2), 'http://x/files/designs/a.webp?retry=2');
   assert.equal(imageSource('http://x/a.webp?v=1', 1), 'http://x/a.webp?v=1&retry=1');
+});
+
+test('기본 시안에서 돌아오면 직전 선택을 되살리고, 되살릴 것이 없으면 탐색 결과를 쓴다', () => {
+  assert.deepEqual(restoredSelections(categories, { SILHOUETTE: 12, MATERIAL: null }), { SILHOUETTE: 12, MATERIAL: null });
+  // 그사이 없어진 선택지는 모르겠음으로 둔다.
+  assert.deepEqual(restoredSelections(categories, { SILHOUETTE: 12, MATERIAL: 99 }), { SILHOUETTE: 12, MATERIAL: null });
+  for (const previous of [undefined, null, 'x', 3, {}, { SILHOUETTE: 99 }, { SILHOUETTE: null, MATERIAL: null }]) {
+    assert.equal(restoredSelections(categories, previous), null);
+  }
 });

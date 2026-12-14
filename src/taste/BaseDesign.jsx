@@ -18,6 +18,9 @@ export default function BaseDesign() {
   const entry = readEntry(location.state);
   const inputDesignId = entry?.designId;
   const requestKey = entry?.requestKey;
+  // 취향 확인으로 돌아갈 때 방금 낸 선택을 되살리도록 그대로 돌려준다.
+  const selections = location.state?.selections;
+  const toConfirm = { state: { selections } };
   const [attempt, setAttempt] = useState(0);
   const [view, setView] = useState({ phase: inputDesignId ? 'waiting' : 'loading' });
 
@@ -50,7 +53,7 @@ export default function BaseDesign() {
 
   // 사용자가 고른 다시 만들기는 새 요청 키를 써서 새 작업이 된다. 키를 기록에 넣어 새로 고쳐도 다시 만들지 않는다.
   function generate(designId) {
-    navigate(location.pathname, { replace: true, state: { designId, requestKey: newRequestKey() } });
+    navigate(location.pathname, { replace: true, state: { designId, requestKey: newRequestKey(), selections } });
   }
   // 전송 실패나 지연은 같은 요청 키로 다시 물어 같은 작업을 이어 본다.
   const retry = () => setAttempt(previous => previous + 1);
@@ -61,7 +64,7 @@ export default function BaseDesign() {
   return (
     <section className="taste base">
       <header>
-        <button type="button" onClick={() => navigate(entry ? CONFIRM_PATH : HOME_PATH)}
+        <button type="button" onClick={() => (entry ? navigate(CONFIRM_PATH, toConfirm) : navigate(HOME_PATH))}
           aria-label={entry ? '내 취향 확인으로' : '홈으로'}>‹</button>
         <span>내 취향 기본 시안</span>
       </header>
@@ -89,7 +92,7 @@ export default function BaseDesign() {
           <div className="problem" role="alert">
             <p>{failure.message}</p>
             {failure.change
-              ? <Link to={CONFIRM_PATH}>취향 다시 고르기</Link>
+              ? <Link to={CONFIRM_PATH} state={toConfirm.state}>취향 다시 고르기</Link>
               : <button type="button" onClick={() => generate(inputDesignId)}>다시 시도</button>}
           </div>
         </>

@@ -1,9 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../auth/api.js';
 import { TOKEN_KEY } from '../auth/google.js';
+import TabBar from '../nav/TabBar.jsx';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 import './fitting.css';
+import { heldDraft, holdDraft, releaseDraft } from './draft.js';
 import { createFitting, reviewFields, reviewLimit, TagLookupError, validRating } from './review.js';
+
+const shopLimit = 100;
+const tooLong = name => [...name.trim()].length > shopLimit;
 
 // 기존 초안의 분류와 선택지 이름을 저장 시 서버 사전의 ID로 변환한다.
 const groups = [
@@ -36,7 +41,7 @@ function restoreDraft(key) {
   try {
     const saved = JSON.parse(window.sessionStorage.getItem(key));
     if (typeof saved?.shopName !== 'string' || typeof saved.freeText !== 'string'
-      || typeof saved.help !== 'boolean' || [...saved.shopName.trim()].length > 100
+      || typeof saved.help !== 'boolean'
       || [...saved.freeText].length > 100) return empty;
     const tags = {};
     for (const [group, options] of groups) {
@@ -75,7 +80,7 @@ function FittingForm({ draft, update }) {
   function next(event) {
     event.preventDefault();
     const name = draft.shopName.trim();
-    if (!name || [...name].length > 100) {
+    if (!name || tooLong(name)) {
       setError(name ? '샵 이름을 100자 이내로 입력해 주세요.' : '샵 이름을 입력해 주세요.');
       shop.current.focus();
       return;
@@ -117,7 +122,8 @@ function Review({ draft, update, owner, lockRoute }) {
   const [error, setError] = useState('');
   const [needsLogin, setNeedsLogin] = useState(false);
   const tags = Object.values(draft.tags).filter(Boolean).join(' · ');
-  if (!draft.shopName.trim()) return <Navigate to="/fittings/new" replace />;
+  // 복원한 초안의 샵 이름이 비었거나 너무 길면 08에서 고치게 한다.
+  if (!draft.shopName.trim() || tooLong(draft.shopName)) return <Navigate to="/fittings/new" replace />;
 
   async function submit(event) {
     event.preventDefault();
@@ -146,7 +152,8 @@ function Review({ draft, update, owner, lockRoute }) {
         let cleanupFailed = false;
         try {
           const storage = window.sessionStorage;
-          if (form.isConnected || storage.getItem(owner.key) === JSON.stringify(draft)) {
+          if (form.isConnected || heldDraft(owner.key) === draft || storage.getItem(owner.key) === JSON.stringify(draft)) {
+            releaseDraft(owner.key);
             storage.removeItem(owner.key);
           }
         } catch {
@@ -216,7 +223,8 @@ function DraftEditor({ owner }) {
   // 저장 중 브라우저 뒤로 가기로 08과 09를 오가도 제출 상태를 유지한다.
   const [lockedRoute, lockRoute] = useState(null);
   const location = useLocation();
-  const [draft, setDraft] = useState(() => restoreDraft(owner?.key));
+  // 메모리에 남은 초안이 있으면 저장소의 것보다 최신이다.
+  const [draft, setDraft] = useState(() => heldDraft(owner?.key) ?? restoreDraft(owner?.key));
   const [saveFailed, setSaveFailed] = useState(false);
   useEffect(() => {
     try {
@@ -233,21 +241,27 @@ function DraftEditor({ owner }) {
         }
       }
       storage.setItem(owner.key, JSON.stringify(draft));
+      releaseDraft(owner.key);
       setSaveFailed(false);
     } catch {
+      holdDraft(owner.key, draft);
       setSaveFailed(true);
     }
   }, [draft, owner]);
   const update = patch => setDraft(previous => ({ ...previous, ...patch }));
   return (
-    <section className="fitting">
-      {!owner && <p role="alert">초안을 임시 저장하려면 다시 로그인해 주세요.</p>}
-      {saveFailed && <p role="alert">임시 저장을 할 수 없어요. 새로고침하면 입력한 내용이 사라질 수 있어요.</p>}
-      <Routes location={lockedRoute ?? location}>
-        <Route index element={<FittingForm draft={draft} update={update} />} />
-        <Route path="review" element={<Review draft={draft} update={update} owner={owner} lockRoute={lockRoute} />} />
-        <Route path="*" element={<Navigate to="/fittings/new" replace />} />
-      </Routes>
-    </section>
+    <>
+      <section className="fitting">
+        {!owner && <p role="alert">초안을 임시 저장하려면 다시 로그인해 주세요.</p>}
+        {saveFailed && <p role="alert">임시 저장을 할 수 없어요. 새로고침하면 입력한 내용이 사라질 수 있어요.</p>}
+        <Routes location={lockedRoute ?? location}>
+          <Route index element={<FittingForm draft={draft} update={update} />} />
+          <Route path="review" element={<Review draft={draft} update={update} owner={owner} lockRoute={lockRoute} />} />
+          <Route path="*" element={<Navigate to="/fittings/new" replace />} />
+        </Routes>
+      </section>
+      {/* 저장 중에는 다른 화면으로 넘어가지 못하게 한다. */}
+      <TabBar current="fitting" disabled={!!lockedRoute} />
+    </>
   );
 }

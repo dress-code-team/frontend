@@ -143,3 +143,75 @@ test('로그인 후 기록 화면에서 여섯 분류를 미선택으로 시작�
     assert.doesNotMatch(render('/fittings/new/review'), /드레스 평가/);
   });
 });
+
+const tabLinks = html => [...(html.match(/<nav class="tabbar"[^]*?<\/nav>/)?.[0] ?? '').matchAll(/<a [^>]*>/g)]
+  .map(([tag]) => ({ href: tag.match(/href="([^"]*)"/)[1], current: tag.includes('aria-current="page"') }));
+
+test('하단 탭 네 개를 보여주고 현재 탭만 표시한다', () => {
+  const paths = ['/home', '/fittings/new', '/report', '/my'];
+  withTokens(JSON.stringify({ accessToken: 'a', userId: 1 }), () => {
+    for (const [path, current] of [...paths.map(p => [p, p]), ['/fittings/new/review', '/fittings/new']]) {
+      assert.deepEqual(tabLinks(render(path)), paths.map(href => ({ href, current: href === current })), path);
+    }
+  }, JSON.stringify({ shopName: '테스트샵', tags: {}, freeText: '', help: true }));
+});
+
+test('아직 없는 화면은 준비 중으로 안내한다', () => {
+  withTokens(JSON.stringify({ accessToken: 'a' }), () => {
+    assert.match(render('/report'), /<h1>취향 분석<\/h1><p>준비 중이에요/);
+    assert.match(render('/my'), /<h1>마이<\/h1><p>준비 중이에요/);
+  });
+});
+
+test('로그인 전 화면과 취향 탐색에는 하단 탭이 없다', () => {
+  for (const token of [null, JSON.stringify({ accessToken: 'a' })]) {
+    withTokens(token, () => {
+      for (const path of ['/', '/auth/google/callback', '/taste', '/taste/confirm', '/base', '/missing']) {
+        assert.doesNotMatch(render(path), /class="tabbar"/, path);
+      }
+    });
+  }
+  withTokens(null, () => {
+    for (const path of ['/home', '/fittings/new', '/report', '/my']) {
+      assert.doesNotMatch(render(path), /class="tabbar"|준비 중/, path);
+    }
+  });
+});
+
+test('이동을 막으면 하단 탭에 링크가 없고 현재 탭 표시는 남는다', async () => {
+  const { default: TabBar } = await server.ssrLoadModule('/src/nav/TabBar.jsx');
+  const html = renderToStaticMarkup(createElement(MemoryRouter, null,
+    createElement(TabBar, { current: 'fitting', disabled: true })));
+  assert.doesNotMatch(html, /<a |href=/);
+  assert.equal(html.match(/aria-disabled="true"/g)?.length, 4);
+  assert.equal(html.match(/aria-current="page"/g)?.length, 1);
+});
+
+test('샵 이름이 100자를 넘어도 다른 입력까지 복원하고, 평가 화면은 열지 않는다', () => {
+  const shopName = '가'.repeat(101);
+  withTokens(JSON.stringify({ accessToken: 'a', userId: 1 }), () => {
+    const form = render('/fittings/new');
+    assert.match(form, new RegExp(`value="${shopName}"`));
+    assert.match(form, /진주 단추/);
+    assert.doesNotMatch(render('/fittings/new/review'), /드레스 평가/);
+  }, JSON.stringify({ shopName, tags: {}, freeText: '진주 단추', help: false }));
+});
+
+test('임시 저장에 실패한 초안은 저장소의 이전 값보다 먼저 복원하고, 회원끼리 섞지 않는다', async () => {
+  const { holdDraft, releaseDraft } = await server.ssrLoadModule('/src/fitting/draft.js');
+  const stale = JSON.stringify({ shopName: '이전 입력', tags: {}, freeText: '', help: false });
+  holdDraft('fitting-draft-v2:1', { shopName: '최신 입력', tags: {}, freeText: '', help: false, rating: 0, likedText: '', dislikedText: '' });
+  try {
+    withTokens(JSON.stringify({ accessToken: 'a', userId: 1 }), () => {
+      assert.match(render('/fittings/new'), /value="최신 입력"/);
+    }, stale);
+    withTokens(JSON.stringify({ accessToken: 'b', userId: 2 }), () => {
+      assert.doesNotMatch(render('/fittings/new'), /최신 입력|이전 입력/);
+    }, stale);
+  } finally {
+    releaseDraft('fitting-draft-v2:1');
+  }
+  withTokens(JSON.stringify({ accessToken: 'a', userId: 1 }), () => {
+    assert.match(render('/fittings/new'), /value="이전 입력"/);
+  }, stale);
+});

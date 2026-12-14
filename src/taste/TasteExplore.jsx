@@ -1,30 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { fetchCuratedDesigns, saveFeedback, singleFlight } from './api.js';
 import { afterSave, canChoose, imageStatusOf, resetImage } from './flow.js';
+import Problem from './Problem.jsx';
 import './taste.css';
 
 /** 다 누른 뒤 넘어갈 내 취향 확인 화면. */
 export const NEXT_PATH = '/taste/confirm';
 /** 첫 장에서 뒤로 누르면 가는 홈. 로그인 직후에는 브라우저의 이전 페이지가 앱 밖일 수 있고, `/`는 로그인 화면이다. */
 export const EXIT_PATH = '/home';
-
-function Problem({ error, children, onRetry }) {
-  if (error.status === 401) {
-    return (
-      <div className="problem" role="alert">
-        <p>로그인이 만료됐어요. 다시 로그인해 주세요.</p>
-        <Link to="/">로그인 화면으로</Link>
-      </div>
-    );
-  }
-  return (
-    <div className="problem" role="alert">
-      <p>{error.status === 0 ? '서버에 연결할 수 없어요. 연결을 확인해 주세요.' : children}</p>
-      <button type="button" onClick={onRetry}>다시 시도</button>
-    </div>
-  );
-}
 
 // context/design/screens/02-taste.png 배치.
 export default function TasteExplore() {

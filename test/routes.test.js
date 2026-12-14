@@ -96,10 +96,32 @@ test('취향 탐색 화면은 이미지를 받기 전에 불러오는 중임을 
     assert.match(taste, /class="taste"/);
     assert.match(taste, /role="status">드레스 이미지를 불러오는 중이에요/);
     assert.doesNotMatch(taste, /좋아요|싫어요/);
-    assert.match(render('/taste/confirm'), /<h1>내 취향 확인<\/h1>/);
+  });
+});
+
+test('내 취향 확인 화면은 선택지를 받기 전에 불러오는 중임을 알린다', () => {
+  withTokens(JSON.stringify({ accessToken: 'a' }), () => {
+    const confirm = render('/taste/confirm');
+    assert.match(confirm, /내 취향 확인/);
+    assert.match(confirm, /role="progressbar"[^>]*aria-valuenow="33"/);
+    assert.match(confirm, /role="status">선택지를 불러오는 중이에요/);
+    assert.doesNotMatch(confirm, /이 취향으로 계속/);
   });
   withTokens(null, () => {
     assert.doesNotMatch(render('/taste/confirm'), /내 취향 확인/);
+  });
+});
+
+test('기본 시안 화면은 넘겨받은 입력이 없으면 만든 시안을 불러온다', () => {
+  withTokens(JSON.stringify({ accessToken: 'a' }), () => {
+    const base = render('/base');
+    assert.match(base, /내 취향 기본 시안/);
+    assert.match(base, /role="progressbar"[^>]*aria-valuenow="83"/);
+    assert.match(base, /role="status">기본 시안을 불러오는 중이에요/);
+    assert.doesNotMatch(base, /다시 만들기|만들고 있어요/);
+  });
+  withTokens(null, () => {
+    assert.doesNotMatch(render('/base'), /기본 시안/);
   });
 });
 
@@ -144,7 +166,7 @@ test('아직 없는 화면은 준비 중으로 안내한다', () => {
 test('로그인 전 화면과 취향 탐색에는 하단 탭이 없다', () => {
   for (const token of [null, JSON.stringify({ accessToken: 'a' })]) {
     withTokens(token, () => {
-      for (const path of ['/', '/auth/google/callback', '/taste', '/taste/confirm', '/missing']) {
+      for (const path of ['/', '/auth/google/callback', '/taste', '/taste/confirm', '/base', '/missing']) {
         assert.doesNotMatch(render(path), /class="tabbar"/, path);
       }
     });

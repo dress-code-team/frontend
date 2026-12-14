@@ -49,6 +49,105 @@ export function saveFeedback(designId, preference, deps) {
   }, deps);
 }
 
+/** 여섯 분류와 선택지. 화면에 쓸 수 없는 항목은 빼고, 고를 것이 없으면 실패로 알린다. */
+export async function fetchStyleTags(deps) {
+  const data = await request('/style-tags', {}, deps);
+  if (!Array.isArray(data?.categories)) throw new ApiError(200, null);
+  const categories = data.categories
+    .filter(category => typeof category?.categoryCode === 'string' && typeof category.label === 'string')
+    .map(category => ({
+      categoryCode: category.categoryCode,
+      label: category.label,
+      tags: (Array.isArray(category.tags) ? category.tags : [])
+        .filter(tag => Number.isSafeInteger(tag?.tagId) && typeof tag.label === 'string')
+        .map(tag => ({
+          tagId: tag.tagId,
+          label: tag.label,
+          description: typeof tag.description === 'string' && tag.description.trim() ? tag.description.trim() : null,
+        })),
+    }))
+    .filter(category => category.tags.length > 0);
+  if (categories.length === 0) throw new ApiError(200, null);
+  return categories;
+}
+
+/** 취향 탐색으로 미리 채울 태그. 분류 코드별 태그 ID이고, 정하지 못한 분류는 들어 있지 않다. */
+export async function fetchSuggestedTags(deps) {
+  const data = await request('/feedbacks/summary', {}, deps);
+  if (!Array.isArray(data?.categories)) throw new ApiError(200, null);
+  const suggested = {};
+  for (const category of data.categories) {
+    if (typeof category?.categoryCode === 'string' && Number.isSafeInteger(category.suggestedTagId)) {
+      suggested[category.categoryCode] = category.suggestedTagId;
+    }
+  }
+  return { feedbackCount: Number.isSafeInteger(data.feedbackCount) ? data.feedbackCount : 0, suggested };
+}
+
+/** 고른 태그를 기본 시안의 입력으로 저장하고 디자인 ID를 받는다. */
+export async function saveBaseDesign(tagIds, deps) {
+  const data = await request('/designs', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ usage: 'BASE', tagIds }),
+  }, deps);
+  if (!Number.isSafeInteger(data?.designId)) throw new ApiError(201, null);
+  return data.designId;
+}
+
+/**
+ * 저장한 입력으로 기본 시안 이미지를 만들어 달라고 요청한다.
+ * 같은 requestKey로 다시 보내면 백엔드가 새로 만들지 않고 같은 작업을 돌려준다.
+ */
+export async function requestImageJob(inputDesignId, requestKey, deps) {
+  const data = await request('/image-generation-jobs', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ inputDesignId, requestKey }),
+  }, deps);
+  if (!Number.isSafeInteger(data?.jobId)) throw new ApiError(202, null);
+  return data.jobId;
+}
+
+/** 이미지 생성 작업의 상태. 성공이면 만들어진 디자인 ID가, 실패면 errorCode가 있다. */
+export async function fetchImageJob(jobId, deps) {
+  const data = await request(`/image-generation-jobs/${jobId}`, {}, deps);
+  const resultDesignId = data?.resultDesign?.designId;
+  if (typeof data?.status !== 'string'
+      || (data.status === 'SUCCEEDED' && !Number.isSafeInteger(resultDesignId))) {
+    throw new ApiError(200, null);
+  }
+  return {
+    status: data.status,
+    resultDesignId: Number.isSafeInteger(resultDesignId) ? resultDesignId : null,
+    errorCode: typeof data.errorCode === 'string' ? data.errorCode : null,
+  };
+}
+
+/** 가장 최근에 만든 기본 시안의 디자인 ID. 아직 없으면 null. */
+export async function fetchLatestBaseDesignId(deps) {
+  const data = await request('/me/designs?usage=BASE&size=1', {}, deps);
+  if (!Array.isArray(data?.content)) throw new ApiError(200, null);
+  const designId = data.content[0]?.designId;
+  return Number.isSafeInteger(designId) ? designId : null;
+}
+
+/** 만들어진 시안의 이미지, 고른 태그, 다시 만들 때 쓸 입력 ID. */
+export async function fetchDesign(designId, deps) {
+  const data = await request(`/designs/${designId}`, {}, deps);
+  if (!Number.isSafeInteger(data?.designId) || typeof data.imageUrl !== 'string' || data.imageUrl.trim() === '') {
+    throw new ApiError(200, null);
+  }
+  return {
+    designId: data.designId,
+    imageUrl: data.imageUrl,
+    inputDesignId: Number.isSafeInteger(data.inputDesignId) ? data.inputDesignId : null,
+    labels: (Array.isArray(data.tags) ? data.tags : [])
+      .map(tag => tag?.label)
+      .filter(label => typeof label === 'string'),
+  };
+}
+
 /** 진행 중인 호출이 끝나기 전에 다시 부르면 무시한다. 버튼을 빠르게 두 번 눌러도 한 번만 보낸다. */
 export function singleFlight(task) {
   let running = false;

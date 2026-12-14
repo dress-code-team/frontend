@@ -1,11 +1,13 @@
 import { Link, Route, Routes, useLocation } from 'react-router';
+import BaseDesign from './taste/BaseDesign.jsx';
 import GoogleCallback from './auth/GoogleCallback.jsx';
 import { CALLBACK_PATH } from './auth/google.js';
 import LoginButton from './auth/LoginButton.jsx';
 import RequireLogin from './auth/RequireLogin.jsx';
 import FittingFlow from './fitting/FittingFlow.jsx';
 import TabBar from './nav/TabBar.jsx';
-import TasteExplore, { NEXT_PATH } from './taste/TasteExplore.jsx';
+import TasteConfirm, { NEXT_PATH as BASE_PATH } from './taste/TasteConfirm.jsx';
+import TasteExplore, { NEXT_PATH as CONFIRM_PATH } from './taste/TasteExplore.jsx';
 
 // context/design/screens/01-login.png 배치. 상단 영역은 서비스 이미지가 들어갈 자리다.
 function Login() {
@@ -55,7 +57,8 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Login />} />
         <Route path="/taste" element={<RequireLogin><TasteExplore /></RequireLogin>} />
-        <Route path={NEXT_PATH} element={<RequireLogin><Placeholder title="내 취향 확인" /></RequireLogin>} />
+        <Route path={CONFIRM_PATH} element={<RequireLogin><TasteConfirm /></RequireLogin>} />
+        <Route path={BASE_PATH} element={<RequireLogin><BaseDesign /></RequireLogin>} />
         <Route path="/home" element={withTabs('home', <Placeholder title="홈" />)} />
         <Route path="/report" element={withTabs('report', <ComingSoon title="취향 분석" />)} />
         <Route path="/my" element={withTabs('my', <ComingSoon title="마이" />)} />

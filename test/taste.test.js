@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { TOKEN_KEY } from '../src/auth/google.js';
-import { ApiError, fetchCuratedDesigns, saveFeedback, singleFlight } from '../src/taste/api.js';
+import {
+  ApiError, fetchCuratedDesigns, fetchDesign, fetchImageJob, fetchLatestBaseDesignId, fetchStyleTags, fetchSuggestedTags,
+  requestImageJob, saveBaseDesign, saveFeedback, singleFlight,
+} from '../src/taste/api.js';
+import { generationFailure, newRequestKey, readEntry, waitForJob } from '../src/taste/base.js';
+import { initialSelections, saveFailureMessage, selectedDescriptions, selectedTagIds } from '../src/taste/confirm.js';
+import { TERMS_KEY, readTermsEnabled, writeTermsEnabled } from '../src/taste/terms.js';
 import { afterSave, canChoose, imageStatusOf, resetImage } from '../src/taste/flow.js';
 
 const getStorage = () => ({ getItem: key => (key === TOKEN_KEY ? JSON.stringify({ accessToken: 'token' }) : null) });
@@ -118,4 +124,199 @@ test('저장한 뒤 다음 장이나 다음 화면으로 가고, 화면을 벗�
   assert.equal(afterSave(0, 1, true), 'done');
   assert.equal(afterSave(4, 5, false), 'stay');
   assert.equal(afterSave(0, 5, false), 'stay');
+});
+
+const categories = [
+  { categoryCode: 'SILHOUETTE', label: '전체 스타일', tags: [
+    { tagId: 11, label: 'A라인', description: '허리에서 아래로 퍼져요.' },
+    { tagId: 12, label: '벨라인', description: null },
+  ] },
+  { categoryCode: 'MATERIAL', label: '소재', tags: [{ tagId: 23, label: '레이스', description: null }] },
+];
+
+test('태그 사전을 화면에 쓸 형태로 바꾼다', async () => {
+  const { calls, deps } = respond(200, ok({ categories: [
+    { categoryCode: 'SILHOUETTE', label: '전체 스타일', description: null, tags: [
+      { tagId: 11, code: 'A_LINE', label: 'A라인', description: ' 허리에서 아래로 퍼져요. ' },
+      { tagId: 12, code: 'BALL', label: '벨라인', description: null },
+      { tagId: '13', label: '머메이드' },
+      { tagId: 14 },
+    ] },
+    { categoryCode: 'MATERIAL', label: '소재', tags: [{ tagId: 23, label: '레이스', description: '  ' }] },
+    { categoryCode: 'NECKLINE', label: '목선', tags: [] },
+    { label: '어깨', tags: [{ tagId: 41, label: '오프숄더' }] },
+  ] }));
+
+  assert.deepEqual(await fetchStyleTags(deps), categories);
+  assert.equal(calls[0].url, '/api/style-tags');
+
+  for (const body of [ok({}), ok({ categories: [] }), ok({ categories: [{ categoryCode: 'X', label: 'x', tags: [] }] })]) {
+    await assert.rejects(fetchStyleTags(respond(200, body).deps), error => error instanceof ApiError);
+  }
+});
+
+test('탐색 결과에서 미리 채울 태그만 꺼낸다', async () => {
+  const { calls, deps } = respond(200, ok({ feedbackCount: 5, categories: [
+    { categoryCode: 'SILHOUETTE', suggestedTagId: 11, tags: [] },
+    { categoryCode: 'MATERIAL', suggestedTagId: null, tags: [] },
+    { categoryCode: 'NECKLINE', suggestedTagId: '31', tags: [] },
+  ] }));
+
+  assert.deepEqual(await fetchSuggestedTags(deps), { feedbackCount: 5, suggested: { SILHOUETTE: 11 } });
+  assert.equal(calls[0].url, '/api/feedbacks/summary');
+  assert.deepEqual(await fetchSuggestedTags(respond(200, ok({ categories: [] })).deps), { feedbackCount: 0, suggested: {} });
+  await assert.rejects(fetchSuggestedTags(respond(200, ok({})).deps), error => error instanceof ApiError);
+});
+
+test('고른 태그를 기본 시안 입력으로 저장하고 디자인 ID를 받는다', async () => {
+  const { calls, deps } = respond(201, { success: true, code: 'COMMON201', message: '', data: { designId: 9, usage: 'BASE' } });
+
+  assert.equal(await saveBaseDesign([11, 23], deps), 9);
+  assert.equal(calls[0].url, '/api/designs');
+  assert.equal(calls[0].options.method, 'POST');
+  assert.deepEqual(JSON.parse(calls[0].options.body), { usage: 'BASE', tagIds: [11, 23] });
+
+  await assert.rejects(saveBaseDesign([11], respond(400, { success: false, code: 'DESIGN4001' }).deps),
+    error => error.status === 400 && error.code === 'DESIGN4001');
+  await assert.rejects(saveBaseDesign([11], respond(201, { success: true, data: {} }).deps), error => error instanceof ApiError);
+});
+
+test('탐색 결과로 미리 고르고, 선택지에 없는 값은 모르겠음으로 둔다', () => {
+  assert.deepEqual(initialSelections(categories, { SILHOUETTE: 12, MATERIAL: 99, NECKLINE: 31 }),
+    { SILHOUETTE: 12, MATERIAL: null });
+  assert.deepEqual(initialSelections(categories, {}), { SILHOUETTE: null, MATERIAL: null });
+});
+
+test('모르겠음으로 둔 분류는 빼고 분류 순서대로 저장한다', () => {
+  assert.deepEqual(selectedTagIds(categories, { MATERIAL: 23, SILHOUETTE: 11 }), [11, 23]);
+  assert.deepEqual(selectedTagIds(categories, { SILHOUETTE: null, MATERIAL: 23 }), [23]);
+  assert.deepEqual(selectedTagIds(categories, { SILHOUETTE: null, MATERIAL: null }), []);
+  assert.deepEqual(selectedTagIds(categories, {}), []);
+});
+
+test('고른 태그 중 설명이 있는 것만 보여 준다', () => {
+  assert.deepEqual(selectedDescriptions(categories, { SILHOUETTE: 11, MATERIAL: 23 }),
+    [{ tagId: 11, label: 'A라인', description: '허리에서 아래로 퍼져요.' }]);
+  assert.deepEqual(selectedDescriptions(categories, { SILHOUETTE: 12, MATERIAL: null }), []);
+});
+
+test('저장 실패는 원인에 맞는 안내를 고른다', () => {
+  const messages = ['DESIGN4001', 'DESIGN4002', 'COMMON400', 'COMMON500', null]
+    .map(code => saveFailureMessage(new ApiError(400, code)));
+  assert.equal(new Set(messages.slice(0, 4)).size, 4);
+  assert.equal(messages[3], messages[4]);
+  assert.match(messages[1], /하나만/);
+});
+
+test('이미지 생성을 입력 ID와 요청 키로 요청한다', async () => {
+  const { calls, deps } = respond(202, { success: true, code: 'COMMON202', message: '', data: { jobId: 7, status: 'PENDING', inputDesignId: 9 } });
+
+  assert.equal(await requestImageJob(9, 'key-1', deps), 7);
+  assert.equal(calls[0].url, '/api/image-generation-jobs');
+  assert.equal(calls[0].options.method, 'POST');
+  assert.deepEqual(JSON.parse(calls[0].options.body), { inputDesignId: 9, requestKey: 'key-1' });
+  // 같은 키로 다시 보내면 200으로 같은 작업이 온다.
+  assert.equal(await requestImageJob(9, 'key-1', respond(200, ok({ jobId: 7, status: 'RUNNING' })).deps), 7);
+  await assert.rejects(requestImageJob(9, 'k', respond(404, { success: false, code: 'DESIGN404' }).deps),
+    error => error.status === 404 && error.code === 'DESIGN404');
+  await assert.rejects(requestImageJob(9, 'k', respond(202, { success: true, data: {} }).deps), error => error instanceof ApiError);
+});
+
+test('작업 상태를 화면에 쓸 형태로 바꾼다', async () => {
+  const { calls, deps } = respond(200, ok({ jobId: 7, status: 'SUCCEEDED', resultDesign: { designId: 12, kind: 'GENERATED', imageUrl: 'http://x/12.png' }, errorCode: null }));
+  assert.deepEqual(await fetchImageJob(7, deps), { status: 'SUCCEEDED', resultDesignId: 12, errorCode: null });
+  assert.equal(calls[0].url, '/api/image-generation-jobs/7');
+
+  assert.deepEqual(await fetchImageJob(7, respond(200, ok({ status: 'RUNNING', resultDesign: null, errorCode: null })).deps),
+    { status: 'RUNNING', resultDesignId: null, errorCode: null });
+  assert.deepEqual(await fetchImageJob(7, respond(200, ok({ status: 'FAILED', resultDesign: null, errorCode: 'CONTENT_REJECTED' })).deps),
+    { status: 'FAILED', resultDesignId: null, errorCode: 'CONTENT_REJECTED' });
+  // 성공인데 결과가 없으면 보여 줄 것이 없으므로 실패로 알린다.
+  for (const body of [ok({ status: 'SUCCEEDED', resultDesign: null }), ok({})]) {
+    await assert.rejects(fetchImageJob(7, respond(200, body).deps), error => error instanceof ApiError);
+  }
+});
+
+test('가장 최근 기본 시안과 그 상세를 불러온다', async () => {
+  const list = respond(200, ok({ content: [{ designId: 12, usage: 'BASE' }], page: 0, size: 1, totalElements: 3, totalPages: 3 }));
+  assert.equal(await fetchLatestBaseDesignId(list.deps), 12);
+  assert.equal(list.calls[0].url, '/api/me/designs?usage=BASE&size=1');
+  assert.equal(await fetchLatestBaseDesignId(respond(200, ok({ content: [] })).deps), null);
+  await assert.rejects(fetchLatestBaseDesignId(respond(200, ok({})).deps), error => error instanceof ApiError);
+
+  const detail = respond(200, ok({ designId: 12, kind: 'GENERATED', usage: 'BASE', imageUrl: 'http://x/12.png', inputDesignId: 9,
+    tags: [{ tagId: 13, categoryCode: 'SILHOUETTE', label: '머메이드' }, { tagId: 23, categoryCode: 'MATERIAL', label: '레이스' }] }));
+  assert.deepEqual(await fetchDesign(12, detail.deps),
+    { designId: 12, imageUrl: 'http://x/12.png', inputDesignId: 9, labels: ['머메이드', '레이스'] });
+  assert.equal(detail.calls[0].url, '/api/designs/12');
+  // 이미지가 없는 디자인(빌더 입력)은 시안으로 보여 줄 수 없다.
+  await assert.rejects(fetchDesign(9, respond(200, ok({ designId: 9, imageUrl: null, tags: [] })).deps), error => error instanceof ApiError);
+});
+
+test('앞 화면이 넘긴 생성 요청만 받아들인다', () => {
+  assert.deepEqual(readEntry({ designId: 9, requestKey: 'k', extra: 1 }), { designId: 9, requestKey: 'k' });
+  for (const state of [null, undefined, {}, { designId: 9 }, { designId: '9', requestKey: 'k' }, { designId: 9, requestKey: '' }]) {
+    assert.equal(readEntry(state), null);
+  }
+  assert.equal(newRequestKey({ randomUUID: () => 'uuid-1' }), 'uuid-1');
+  assert.notEqual(newRequestKey(), newRequestKey());
+});
+
+test('작업이 끝날 때까지 상태를 다시 묻는다', async () => {
+  const answers = [{ status: 'PENDING' }, { status: 'RUNNING' }, { status: 'SUCCEEDED', resultDesignId: 12 }];
+  const slept = [];
+  const options = { sleep: async ms => { slept.push(ms); }, intervalMs: 5 };
+  assert.deepEqual(await waitForJob(7, { ...options, fetchJob: async () => answers.shift() }), { status: 'SUCCEEDED', resultDesignId: 12 });
+  assert.deepEqual(slept, [5, 5]);
+
+  assert.equal((await waitForJob(7, { ...options, fetchJob: async () => ({ status: 'FAILED', errorCode: 'INTERRUPTED' }) })).errorCode, 'INTERRUPTED');
+  // 화면을 벗어났으면 더 묻지 않는다.
+  let asked = 0;
+  assert.equal(await waitForJob(7, { ...options, isCancelled: () => asked > 0, fetchJob: async () => { asked += 1; return { status: 'RUNNING' }; } }), null);
+  assert.equal(asked, 1);
+  // 끝나지 않으면 정해진 횟수 뒤에 멈춘다.
+  assert.deepEqual(await waitForJob(7, { ...options, maxAttempts: 3, fetchJob: async () => ({ status: 'RUNNING' }) }), { timeout: true });
+});
+
+test('잠깐 끊긴 연결은 넘기고, 계속 끊기거나 다른 오류면 알린다', async () => {
+  const options = { sleep: async () => {}, maxErrors: 3 };
+  const flaky = [new ApiError(0, null), new ApiError(0, null), { status: 'SUCCEEDED', resultDesignId: 12 }];
+  const next = async () => { const answer = flaky.shift(); if (answer instanceof Error) throw answer; return answer; };
+  assert.equal((await waitForJob(7, { ...options, fetchJob: next })).resultDesignId, 12);
+
+  let calls = 0;
+  await assert.rejects(waitForJob(7, { ...options, fetchJob: async () => { calls += 1; throw new ApiError(0, null); } }),
+    error => error.status === 0);
+  assert.equal(calls, 3);
+  calls = 0;
+  await assert.rejects(waitForJob(7, { ...options, fetchJob: async () => { calls += 1; throw new ApiError(404, 'DESIGN404'); } }),
+    error => error.code === 'DESIGN404');
+  assert.equal(calls, 1);
+});
+
+test('생성 실패는 취향을 바꿀지 다시 시도할지 구분해 안내한다', () => {
+  assert.equal(generationFailure('CONTENT_REJECTED').change, true);
+  for (const code of ['GENERATION_FAILED', 'NOT_CONFIGURED', 'INTERRUPTED', null]) {
+    assert.equal(generationFailure(code).change, false);
+  }
+  assert.notEqual(generationFailure('INTERRUPTED').message, generationFailure('GENERATION_FAILED').message);
+});
+
+test('용어 설명은 고른 값으로 시작하고, 고른 적이 없으면 켠다', () => {
+  const values = new Map();
+  const storage = () => ({ getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) });
+
+  assert.equal(readTermsEnabled(storage), true);
+  writeTermsEnabled(false, storage);
+  assert.equal(values.get(TERMS_KEY), 'false');
+  assert.equal(readTermsEnabled(storage), false);
+  writeTermsEnabled(true, storage);
+  assert.equal(readTermsEnabled(storage), true);
+
+  // 알 수 없는 값이 들어 있거나 저장소를 쓸 수 없으면 켠 상태로 시작하고, 저장 실패는 화면을 막지 않는다.
+  values.set(TERMS_KEY, 'maybe');
+  assert.equal(readTermsEnabled(storage), true);
+  const broken = () => { throw new Error('blocked'); };
+  assert.equal(readTermsEnabled(broken), true);
+  assert.doesNotThrow(() => writeTermsEnabled(false, broken));
 });

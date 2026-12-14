@@ -5,7 +5,9 @@ import {
   ApiError, fetchCuratedDesigns, fetchDesign, fetchImageJob, fetchLatestBaseDesignId, fetchStyleTags, fetchSuggestedTags,
   fetchTermsSetting, requestImageJob, saveBaseDesign, saveFeedback, saveTermsSetting, singleFlight,
 } from '../src/taste/api.js';
-import { generationFailure, imageSource, newRequestKey, readEntry, waitForJob } from '../src/taste/base.js';
+import {
+  backTarget, generationFailure, imageSource, newRequestKey, readEntry, waitForJob,
+} from '../src/taste/base.js';
 import {
   initialSelections, restoredSelections, saveFailureMessage, selectedDescriptions, selectedTagIds,
 } from '../src/taste/confirm.js';
@@ -436,4 +438,16 @@ test('용어 설명 설정 저장이 실패해도 멈추지 않고, 다음에 �
   fail = false;
   await save(false);
   assert.deepEqual(sent, [false, false]);
+});
+
+test('기본 시안의 뒤로는 시작 흐름이면 웨딩홀로, 아니면 홈으로 간다', () => {
+  // 같은 디자인 ID와 요청 키, 직전 선택을 돌려줘야 웨딩홀에서 다시 넘어와도 이미지를 새로 만들지 않는다.
+  const state = { designId: 9, requestKey: 'key-1', selections: { SILHOUETTE: 1 } };
+  assert.deepEqual(backTarget(state), { path: '/hall', label: '웨딩홀로', state });
+  assert.deepEqual(backTarget({ designId: 9, requestKey: 'key-1' }).state,
+    { designId: 9, requestKey: 'key-1', selections: undefined });
+
+  for (const direct of [null, undefined, {}, { designId: 9 }, { selections: { SILHOUETTE: 1 } }]) {
+    assert.deepEqual(backTarget(direct), { path: '/home', label: '홈으로' });
+  }
 });

@@ -6,6 +6,7 @@ import { CALLBACK_PATH } from './auth/google.js';
 import LoginButton from './auth/LoginButton.jsx';
 import RequireLogin from './auth/RequireLogin.jsx';
 import FittingFlow from './fitting/FittingFlow.jsx';
+import TabBar from './nav/TabBar.jsx';
 import TasteConfirm, { NEXT_PATH as BASE_PATH } from './taste/TasteConfirm.jsx';
 import TasteExplore, { NEXT_PATH as CONFIRM_PATH } from './taste/TasteExplore.jsx';
 
@@ -24,6 +25,18 @@ function Login() {
   );
 }
 
+// 하단 탭으로는 갈 수 있지만 본문이 아직 없는 화면.
+function ComingSoon({ title }) {
+  return (
+    <>
+      <h1>{title}</h1>
+      <p>준비 중이에요.</p>
+    </>
+  );
+}
+
+const withTabs = (current, screen) => <RequireLogin>{screen}<TabBar current={current} /></RequireLogin>;
+
 export default function App() {
   return (
     <main>
@@ -32,7 +45,9 @@ export default function App() {
         <Route path="/taste" element={<RequireLogin><TasteExplore /></RequireLogin>} />
         <Route path={CONFIRM_PATH} element={<RequireLogin><TasteConfirm /></RequireLogin>} />
         <Route path={BASE_PATH} element={<RequireLogin><BaseDesign /></RequireLogin>} />
-        <Route path="/home" element={<RequireLogin><Home /></RequireLogin>} />
+        <Route path="/home" element={withTabs('home', <Home />)} />
+        <Route path="/report" element={withTabs('report', <ComingSoon title="취향 분석" />)} />
+        <Route path="/my" element={withTabs('my', <ComingSoon title="마이" />)} />
         <Route path="/fittings/new/*" element={<RequireLogin><FittingFlow /></RequireLogin>} />
         <Route path="/fittings/:fittingId" element={<RequireLogin><RecordPage /></RequireLogin>} />
         <Route path={CALLBACK_PATH} element={<GoogleCallback />} />

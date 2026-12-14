@@ -3,6 +3,7 @@ import GoogleCallback from './auth/GoogleCallback.jsx';
 import { CALLBACK_PATH } from './auth/google.js';
 import LoginButton from './auth/LoginButton.jsx';
 import RequireLogin from './auth/RequireLogin.jsx';
+import FittingFlow from './fitting/FittingFlow.jsx';
 
 // context/design/screens/01-login.png 배치. 상단 영역은 서비스 이미지가 들어갈 자리다.
 function Login() {
@@ -27,6 +28,7 @@ function Placeholder({ title }) {
       <h1>{title}</h1>
       {login && <p role="status">{login.nickname}님, {login.isNewUser ? '가입을 환영합니다.' : '다시 오셨네요.'}</p>}
       <p>화면을 준비하고 있습니다.</p>
+      <Link to="/fittings/new">드레스 기록하기</Link>
     </>
   );
 }
@@ -38,6 +40,7 @@ export default function App() {
         <Route path="/" element={<Login />} />
         <Route path="/taste" element={<RequireLogin><Placeholder title="취향 탐색" /></RequireLogin>} />
         <Route path="/home" element={<RequireLogin><Placeholder title="홈" /></RequireLogin>} />
+        <Route path="/fittings/new/*" element={<RequireLogin><FittingFlow /></RequireLogin>} />
         <Route path={CALLBACK_PATH} element={<GoogleCallback />} />
         <Route path="*" element={<><h1>페이지를 찾을 수 없습니다</h1><Link to="/">홈으로</Link></>} />
       </Routes>

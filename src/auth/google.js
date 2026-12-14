@@ -71,6 +71,6 @@ export async function completeGoogleLogin({ search, origin, getStorage, fetch })
   if (!body.success) throw new Error(FAILED);
 
   const { accessToken, refreshToken, isNewUser, user, hasBaseDesign } = body.data;
-  withStorage(() => storage.setItem(TOKEN_KEY, JSON.stringify({ accessToken, refreshToken })));
+  withStorage(() => storage.setItem(TOKEN_KEY, JSON.stringify({ accessToken, refreshToken, userId: user.userId })));
   return { isNewUser, nickname: user.nickname, hasBaseDesign };
 }

@@ -4,6 +4,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
 import { createServer } from 'vite';
+import { TOKEN_KEY } from '../src/auth/google.js';
 
 let server;
 let App;
@@ -35,14 +36,52 @@ test('구글 콜백 경로에서 진행 상태를 표시한다', () => {
   assert.match(render('/auth/google/callback'), /로그인하는 중입니다/);
 });
 
-function withTokens(value, run) {
-  globalThis.window = { sessionStorage: { getItem: () => value } };
+function withTokens(value, run, draft = null, key = 'fitting-draft-v2:1') {
+  const items = new Map([[TOKEN_KEY, value], [key, draft]]);
+  globalThis.window = { sessionStorage: { getItem: key => items.get(key) ?? null } };
   try {
     run();
   } finally {
     delete globalThis.window;
   }
 }
+
+test('구버전 로그인은 동일 세션의 초안만 복원한다', () => {
+  const draft = JSON.stringify({ shopName: '이전 샵', tags: {}, freeText: '', help: true });
+  for (const draftSessionId of ['first', 'second']) {
+    withTokens(JSON.stringify({ accessToken: 'a', draftSessionId }), () => {
+      assert.equal(render('/fittings/new/review').includes('이전 샵'), draftSessionId === 'first');
+    }, draft, 'fitting-draft-v2:session:first');
+  }
+});
+
+test('평가 화면을 새로 열어도 같은 탭의 입력 초안을 복원한다', () => {
+  withTokens(JSON.stringify({ accessToken: 'a', userId: 1 }), () => {
+    const review = render('/fittings/new/review');
+    assert.match(review, /드레스 평가/);
+    assert.match(review, /테스트샵/);
+    assert.match(review, /레이스/);
+    assert.match(review, /진주/);
+    assert.match(review, /href="\/fittings\/new"/);
+    assert.doesNotMatch(render('/fittings/new'), /class="guide"/);
+  }, JSON.stringify({ shopName: '테스트샵', tags: { 소재: '레이스' }, freeText: '진주', help: false }));
+});
+
+test('손상된 초안은 무시하고 기록 화면에서 다시 시작한다', () => {
+  withTokens(JSON.stringify({ accessToken: 'a', userId: 1 }), () => {
+    assert.doesNotMatch(render('/fittings/new/review'), /드레스 평가/);
+    assert.match(render('/fittings/new'), /샵 이름/);
+  }, '{');
+});
+
+test('다른 회원이나 식별자가 없는 세션에는 이전 회원의 초안을 노출하지 않는다', () => {
+  for (const userId of [2, undefined]) {
+    withTokens(JSON.stringify({ accessToken: 'b', userId }), () => {
+      assert.doesNotMatch(render('/fittings/new/review'), /드레스 평가|이전 샵/);
+      assert.doesNotMatch(render('/fittings/new'), /이전 샵/);
+    }, JSON.stringify({ shopName: '이전 샵', tags: {}, freeText: '', help: true }));
+  }
+});
 
 test('로그인 후 도착할 화면이 있다', () => {
   withTokens(JSON.stringify({ accessToken: 'a', refreshToken: 'r' }), () => {
@@ -53,7 +92,19 @@ test('로그인 후 도착할 화면이 있다', () => {
 
 test('토큰이 없으면 로그인이 필요한 화면을 보여주지 않는다', () => {
   withTokens(null, () => {
+    assert.doesNotMatch(render('/fittings/new'), /샵 이름/);
     assert.doesNotMatch(render('/taste'), /취향 탐색<\/h1>/);
     assert.doesNotMatch(render('/home'), /<h1>홈<\/h1>/);
+  });
+});
+
+test('로그인 후 기록 화면에서 여섯 분류를 미선택으로 시작한다', () => {
+  withTokens(JSON.stringify({ accessToken: 'a' }), () => {
+    assert.match(render('/home'), /href="\/fittings\/new"/);
+    const form = render('/fittings/new');
+    assert.equal(form.match(/<fieldset>/g)?.length, 6);
+    assert.equal(form.match(/checked=""/g)?.length, 7);
+    assert.match(form, /다음: 평가하기/);
+    assert.doesNotMatch(render('/fittings/new/review'), /드레스 평가/);
   });
 });

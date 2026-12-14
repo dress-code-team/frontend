@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { TOKEN_KEY } from '../src/auth/google.js';
 import { ApiError, fetchCuratedDesigns, saveFeedback, singleFlight } from '../src/taste/api.js';
-import { afterSave, canChoose, imageStatusOf } from '../src/taste/flow.js';
+import { afterSave, canChoose, imageStatusOf, resetImage } from '../src/taste/flow.js';
 
 const getStorage = () => ({ getItem: key => (key === TOKEN_KEY ? JSON.stringify({ accessToken: 'token' }) : null) });
 
@@ -100,6 +100,11 @@ test('사진이 보이기 전에는 평가할 수 없다', () => {
   assert.equal(imageStatusOf({ designId: null, status: 'loading' }, 3), 'loading');
   assert.equal(imageStatusOf({ designId: 3, status: 'ready' }, 3), 'ready');
   assert.equal(imageStatusOf({ designId: 3, status: 'error' }, 3), 'error');
+
+  // 앞 장으로 돌아가면 그 장의 사진이 떠 있었더라도 새로 뜰 때까지 기다린다.
+  const back = resetImage({ designId: 3, status: 'ready', attempt: 2 });
+  assert.equal(imageStatusOf(back, 3), 'loading');
+  assert.equal(back.attempt, 2);
 
   assert.equal(canChoose('loading', null), false);
   assert.equal(canChoose('error', null), false);

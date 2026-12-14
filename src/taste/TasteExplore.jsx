@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { fetchCuratedDesigns, saveFeedback, singleFlight } from './api.js';
-import { afterSave, canChoose, imageStatusOf } from './flow.js';
+import { afterSave, canChoose, imageStatusOf, resetImage } from './flow.js';
 import './taste.css';
 
 /** 다 누른 뒤 넘어갈 내 취향 확인 화면. */
@@ -54,6 +54,11 @@ export default function TasteExplore() {
   const designs = load.designs;
   const design = designs?.[index];
 
+  function show(position) {
+    setIndex(position);
+    setImage(resetImage);
+  }
+
   const choose = useRef(null);
   choose.current ??= singleFlight(async (target, position, total, preference) => {
     setSaving(preference);
@@ -68,7 +73,7 @@ export default function TasteExplore() {
     }
     setChoices(previous => ({ ...previous, [target.designId]: preference }));
     const step = afterSave(position, total, mounted.current);
-    if (step === 'next') setIndex(position + 1);
+    if (step === 'next') show(position + 1);
     // 다 본 뒤 브라우저 뒤로를 눌러도 다른 구성의 탐색이 다시 시작되지 않게 기록을 바꿔 넣는다.
     if (step === 'done') navigate(NEXT_PATH, { replace: true });
   });
@@ -79,7 +84,7 @@ export default function TasteExplore() {
 
   function back() {
     setFailed(null);
-    if (index > 0) setIndex(index - 1);
+    if (index > 0) show(index - 1);
     else navigate(EXIT_PATH);
   }
 

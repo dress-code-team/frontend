@@ -90,6 +90,19 @@ test('로그인 후 도착할 화면이 있다', () => {
   });
 });
 
+test('취향 탐색 화면은 이미지를 받기 전에 불러오는 중임을 알린다', () => {
+  withTokens(JSON.stringify({ accessToken: 'a' }), () => {
+    const taste = render('/taste');
+    assert.match(taste, /class="taste"/);
+    assert.match(taste, /role="status">드레스 이미지를 불러오는 중이에요/);
+    assert.doesNotMatch(taste, /좋아요|싫어요/);
+    assert.match(render('/taste/confirm'), /<h1>내 취향 확인<\/h1>/);
+  });
+  withTokens(null, () => {
+    assert.doesNotMatch(render('/taste/confirm'), /내 취향 확인/);
+  });
+});
+
 test('토큰이 없으면 로그인이 필요한 화면을 보여주지 않는다', () => {
   withTokens(null, () => {
     assert.doesNotMatch(render('/fittings/new'), /샵 이름/);

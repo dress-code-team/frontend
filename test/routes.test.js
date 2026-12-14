@@ -89,6 +89,15 @@ test('평가에 촬영 안내와 사진을 표시하고 생성 진행 중에는 
   }, JSON.stringify(draft));
 });
 
+test('상세 첨부 주소는 인증 조회 전이나 잘못된 경로일 때 이미지 원본에 직접 노출하지 않는다', async () => {
+  const { Thumbnail } = await server.ssrLoadModule('/src/home/Home.jsx');
+  for (const photoUrl of ['https://example.org/files/fittings/19', '/files/fittings/19', 'https://example.org/other']) {
+    const html = renderToStaticMarkup(createElement(Thumbnail, { photoUrl, alt: '피팅 사진 1' }));
+    assert.match(html, photoUrl.endsWith('/other') ? /불러오지 못했어요/ : /불러오는 중/);
+    assert.doesNotMatch(html, /<img|example.org|files\/fittings/);
+  }
+});
+
 test('구버전 로그인은 동일 세션의 초안만 복원한다', () => {
   const draft = JSON.stringify({ shopName: '이전 샵', tags: {}, freeText: '', help: true });
   for (const draftSessionId of ['first', 'second']) {

@@ -133,7 +133,7 @@ export default function Attachments({ draft, update, saving, busy, setBusy, requ
       <legend>사진 <span>(선택)</span></legend>
       {photos.length > 0 && <div className="fitting-photos">
         {photos.map((id, index) => <div key={id}>
-          <Thumbnail url={`/files/fittings/${id}`} alt={`첨부 사진 ${index + 1}`} />
+          <Thumbnail photoUrl={`/files/fittings/${id}`} alt={`첨부 사진 ${index + 1}`} />
           <button type="button" aria-label={`사진 ${index + 1} 빼기`}
             onClick={() => update({ photoMediaIds: photos.filter(item => item !== id) })}>빼기</button>
         </div>)}

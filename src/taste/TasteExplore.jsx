@@ -6,8 +6,8 @@ import './taste.css';
 
 /** 다 누른 뒤 넘어갈 내 취향 확인 화면. */
 export const NEXT_PATH = '/taste/confirm';
-/** 첫 장에서 뒤로 누르면 가는 곳. 로그인 직후에는 브라우저의 이전 페이지가 앱 밖일 수 있다. */
-export const EXIT_PATH = '/';
+/** 첫 장에서 뒤로 누르면 가는 홈. 로그인 직후에는 브라우저의 이전 페이지가 앱 밖일 수 있고, `/`는 로그인 화면이다. */
+export const EXIT_PATH = '/home';
 
 function Problem({ error, children, onRetry }) {
   if (error.status === 401) {

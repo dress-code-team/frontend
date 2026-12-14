@@ -10,7 +10,7 @@ export class ApiError extends Error {
 }
 
 /** 공통 응답 형식에서 data만 꺼낸다. 실패하면 ApiError를 던진다. */
-async function request(path, options, deps) {
+export async function request(path, options, deps) {
   let response;
   try {
     response = await apiFetch(path, options, deps);
@@ -146,6 +146,22 @@ export async function fetchDesign(designId, deps) {
       .map(tag => tag?.label)
       .filter(label => typeof label === 'string'),
   };
+}
+
+/** 회원 정보에 저장된 용어 설명 보기 설정. */
+export async function fetchTermsSetting(deps) {
+  const data = await request('/me', {}, deps);
+  if (typeof data?.terminologyEnabled !== 'boolean') throw new ApiError(200, null);
+  return data.terminologyEnabled;
+}
+
+/** 용어 설명 보기 설정만 바꾼다. 보내지 않은 닉네임은 그대로 남는다. */
+export function saveTermsSetting(enabled, deps) {
+  return request('/me', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ terminologyEnabled: enabled }),
+  }, deps);
 }
 
 /** 진행 중인 호출이 끝나기 전에 다시 부르면 무시한다. 버튼을 빠르게 두 번 눌러도 한 번만 보낸다. */

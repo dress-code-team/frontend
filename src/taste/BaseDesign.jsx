@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { fetchDesign, fetchLatestBaseDesignId, requestImageJob } from './api.js';
-import { generationFailure, imageSource, newRequestKey, readEntry, waitForJob } from './base.js';
+import {
+  HOME_PATH, backTarget, generationFailure, imageSource, newRequestKey, readEntry, waitForJob,
+} from './base.js';
 import Problem from './Problem.jsx';
 import Steps from './Steps.jsx';
 import './taste.css';
 
-const HOME_PATH = '/home';
 const CONFIRM_PATH = '/taste/confirm';
 const EXPLORE_PATH = '/taste';
 
@@ -21,6 +22,7 @@ export default function BaseDesign() {
   // 취향 확인으로 돌아갈 때 방금 낸 선택을 되살리도록 그대로 돌려준다.
   const selections = location.state?.selections;
   const toConfirm = { state: { selections } };
+  const back = backTarget(location.state);
   const [attempt, setAttempt] = useState(0);
   const [view, setView] = useState({ phase: inputDesignId ? 'waiting' : 'loading' });
 
@@ -64,8 +66,8 @@ export default function BaseDesign() {
   return (
     <section className="taste base">
       <header>
-        <button type="button" onClick={() => (entry ? navigate(CONFIRM_PATH, toConfirm) : navigate(HOME_PATH))}
-          aria-label={entry ? '내 취향 확인으로' : '홈으로'}>‹</button>
+        <button type="button" onClick={() => navigate(back.path, { state: back.state })}
+          aria-label={back.label}>‹</button>
         <span>내 취향 기본 시안</span>
       </header>
       <Steps step="base" />

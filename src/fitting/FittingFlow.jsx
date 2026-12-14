@@ -13,11 +13,16 @@ const groups = [
   ['장식', ['없음', '은은하게', '보통', '화려하게']],
 ];
 
-// 로그인 토큰이 바뀌어도 같은 회원의 초안만 복원한다.
-function draftKey() {
+// 회원 번호를 저장하지 않던 구버전 로그인은 해당 세션에만 임시 식별자를 부여한다.
+function draftOwner() {
   try {
-    const userId = JSON.parse(window.sessionStorage.getItem(TOKEN_KEY))?.userId;
-    return Number.isSafeInteger(userId) && userId > 0 ? `fitting-draft-v2:${userId}` : null;
+    const session = JSON.parse(window.sessionStorage.getItem(TOKEN_KEY));
+    if (!session?.accessToken) return null;
+    if (Number.isSafeInteger(session.userId) && session.userId > 0) {
+      return { key: `fitting-draft-v2:${session.userId}` };
+    }
+    const id = session.draftSessionId || crypto.randomUUID();
+    return { key: `fitting-draft-v2:session:${id}`, id };
   } catch {
     return null;
   }
@@ -116,26 +121,37 @@ function Review({ draft }) {
 }
 
 export default function FittingFlow() {
-  const key = draftKey();
-  return <DraftEditor key={key} storageKey={key} />;
+  const [owner] = useState(draftOwner);
+  return <DraftEditor owner={owner} />;
 }
 
-function DraftEditor({ storageKey }) {
-  const [draft, setDraft] = useState(() => restoreDraft(storageKey));
+function DraftEditor({ owner }) {
+  const [draft, setDraft] = useState(() => restoreDraft(owner?.key));
   const [saveFailed, setSaveFailed] = useState(false);
   useEffect(() => {
     try {
-      if (!storageKey) return;
-      window.sessionStorage.setItem(storageKey, JSON.stringify(draft));
+      if (!owner) return;
+      const storage = window.sessionStorage;
+      if (owner.id) {
+        const session = JSON.parse(storage.getItem(TOKEN_KEY));
+        if (!session?.accessToken || session.userId || (session.draftSessionId && session.draftSessionId !== owner.id)) {
+          setSaveFailed(true);
+          return;
+        }
+        if (!session.draftSessionId) {
+          storage.setItem(TOKEN_KEY, JSON.stringify({ ...session, draftSessionId: owner.id }));
+        }
+      }
+      storage.setItem(owner.key, JSON.stringify(draft));
       setSaveFailed(false);
     } catch {
       setSaveFailed(true);
     }
-  }, [draft, storageKey]);
+  }, [draft, owner]);
   const update = patch => setDraft(previous => ({ ...previous, ...patch }));
   return (
     <section className="fitting">
-      {!storageKey && <p role="alert">초안을 임시 저장하려면 다시 로그인해 주세요.</p>}
+      {!owner && <p role="alert">초안을 임시 저장하려면 다시 로그인해 주세요.</p>}
       {saveFailed && <p role="alert">임시 저장을 할 수 없어요. 새로고침하면 입력한 내용이 사라질 수 있어요.</p>}
       <Routes>
         <Route index element={<FittingForm draft={draft} update={update} />} />

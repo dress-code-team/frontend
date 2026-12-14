@@ -36,8 +36,8 @@ test('구글 콜백 경로에서 진행 상태를 표시한다', () => {
   assert.match(render('/auth/google/callback'), /로그인하는 중입니다/);
 });
 
-function withTokens(value, run, draft = null) {
-  const items = new Map([[TOKEN_KEY, value], ['fitting-draft-v2:1', draft]]);
+function withTokens(value, run, draft = null, key = 'fitting-draft-v2:1') {
+  const items = new Map([[TOKEN_KEY, value], [key, draft]]);
   globalThis.window = { sessionStorage: { getItem: key => items.get(key) ?? null } };
   try {
     run();
@@ -45,6 +45,15 @@ function withTokens(value, run, draft = null) {
     delete globalThis.window;
   }
 }
+
+test('구버전 로그인은 동일 세션의 초안만 복원한다', () => {
+  const draft = JSON.stringify({ shopName: '이전 샵', tags: {}, freeText: '', help: true });
+  for (const draftSessionId of ['first', 'second']) {
+    withTokens(JSON.stringify({ accessToken: 'a', draftSessionId }), () => {
+      assert.equal(render('/fittings/new/review').includes('이전 샵'), draftSessionId === 'first');
+    }, draft, 'fitting-draft-v2:session:first');
+  }
+});
 
 test('평가 화면을 새로 열어도 같은 탭의 입력 초안을 복원한다', () => {
   withTokens(JSON.stringify({ accessToken: 'a', userId: 1 }), () => {

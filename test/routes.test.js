@@ -53,7 +53,19 @@ test('로그인 후 도착할 화면이 있다', () => {
 
 test('토큰이 없으면 로그인이 필요한 화면을 보여주지 않는다', () => {
   withTokens(null, () => {
+    assert.doesNotMatch(render('/fittings/new'), /샵 이름/);
     assert.doesNotMatch(render('/taste'), /취향 탐색<\/h1>/);
     assert.doesNotMatch(render('/home'), /<h1>홈<\/h1>/);
+  });
+});
+
+test('로그인 후 기록 화면에서 여섯 분류를 미선택으로 시작한다', () => {
+  withTokens(JSON.stringify({ accessToken: 'a' }), () => {
+    assert.match(render('/home'), /href="\/fittings\/new"/);
+    const form = render('/fittings/new');
+    assert.equal(form.match(/<fieldset>/g)?.length, 6);
+    assert.equal(form.match(/checked=""/g)?.length, 7);
+    assert.match(form, /다음: 평가하기/);
+    assert.doesNotMatch(render('/fittings/new/review'), /드레스 평가/);
   });
 });

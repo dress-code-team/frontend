@@ -32,10 +32,11 @@ jobs:
     environment:
       name: production
       url: ${{ vars.SITE_URL }}
-    # 업로드 중인 배포는 끊지 않는다.
+    # 업로드 중인 배포는 끊지 않는다. 늦게 빌드한 과거 커밋이 대기 중인 배포를 밀어내지 않게 모두 줄을 세운다.
     concurrency:
       group: deploy-production
       cancel-in-progress: false
+      queue: max
     permissions:
       contents: read
       id-token: write
@@ -88,8 +89,14 @@ jobs:
           aws cloudfront wait invalidation-completed --distribution-id "$CLOUDFRONT_DISTRIBUTION_ID" --id "$id"
       - name: 배포 확인
         run: |
-          script=$(grep -oE '/assets/[^"]+\.js' dist/index.html)
-          curl -fsS --retry 3 "$SITE_URL/" | grep -F "$script" > /dev/null
-          curl -fsS --retry 3 -o /dev/null "$SITE_URL$script"
+          scripts=$(grep -oE '/assets/[^"]+\.js' dist/index.html)
+          html=$(curl -fsS --retry 3 "$SITE_URL/")
+          downloaded=$(mktemp)
+          # 302나 HTML 200도 curl은 성공하므로 빌드한 파일과 내용을 비교한다.
+          for script in $scripts; do
+            grep -F "$script" <<< "$html" > /dev/null
+            curl -fsS --retry 3 -o "$downloaded" "$SITE_URL$script"
+            cmp "dist$script" "$downloaded"
+          done
           curl -fsS --retry 3 "$SITE_URL/api/actuator/health" | grep -F '"status":"UP"' > /dev/null
           echo "배포한 커밋: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

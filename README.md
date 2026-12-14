@@ -31,6 +31,7 @@ npm run dev
 - 백엔드 변경이 필요한 프론트 변경은 백엔드를 먼저 배포한 뒤 `main`에 병합합니다.
 - 배포 중에 새 배포가 들어오면 대기하며, 진행 중인 업로드는 끊지 않습니다. `main`보다 오래된 커밋은 다시 실행해도 배포되지 않습니다.
 - 되돌릴 때는 revert PR을 `main`에 병합해 다시 배포합니다.
+- `ai-review-gate`가 `main`의 필수 검사가 된 뒤에는 B1 자동 병합(`GITHUB_TOKEN`)으로 들어간 커밋에 `Deploy`가 실행되지 않습니다. revert PR도 같습니다. 병합 후 해당 SHA의 실행이 있는지 확인하고, 없으면 Actions → Deploy → Run workflow에서 `main`을 선택합니다.
 - `production` 환경에는 `main` 브랜치 제한과 변수 `AWS_ROLE_ARN`, `AWS_REGION`, `S3_BUCKET`, `CLOUDFRONT_DISTRIBUTION_ID`, `SITE_URL`이 필요합니다. AWS 역할은 GitHub OIDC로 받으며 장기 액세스 키를 저장하지 않습니다.
 
 **로컬 API 연동**

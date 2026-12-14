@@ -1,0 +1,125 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router';
+import { fetchCuratedDesigns, saveFeedback, singleFlight } from './api.js';
+import './taste.css';
+
+/** 다 누른 뒤 넘어갈 내 취향 확인 화면. */
+export const NEXT_PATH = '/taste/confirm';
+
+function Problem({ error, children, onRetry }) {
+  if (error.status === 401) {
+    return (
+      <div className="problem" role="alert">
+        <p>로그인이 만료됐어요. 다시 로그인해 주세요.</p>
+        <Link to="/">로그인 화면으로</Link>
+      </div>
+    );
+  }
+  return (
+    <div className="problem" role="alert">
+      <p>{error.status === 0 ? '서버에 연결할 수 없어요. 연결을 확인해 주세요.' : children}</p>
+      <button type="button" onClick={onRetry}>다시 시도</button>
+    </div>
+  );
+}
+
+// context/design/screens/02-taste.png 배치.
+export default function TasteExplore() {
+  const navigate = useNavigate();
+  const [load, setLoad] = useState({ attempt: 0, designs: null, error: null });
+  const [index, setIndex] = useState(0);
+  const [choices, setChoices] = useState({});
+  const [saving, setSaving] = useState(null);
+  const [failed, setFailed] = useState(null);
+
+  useEffect(() => {
+    let ignored = false;
+    fetchCuratedDesigns().then(
+      designs => { if (!ignored) setLoad(previous => ({ ...previous, designs, error: null })); },
+      error => { if (!ignored) setLoad(previous => ({ ...previous, designs: null, error })); },
+    );
+    return () => { ignored = true; };
+  }, [load.attempt]);
+
+  const designs = load.designs;
+  const design = designs?.[index];
+
+  const choose = useRef(null);
+  choose.current ??= singleFlight(async (target, position, total, preference) => {
+    setSaving(preference);
+    setFailed(null);
+    try {
+      await saveFeedback(target.designId, preference);
+    } catch (error) {
+      setFailed({ error, preference });
+      return;
+    } finally {
+      setSaving(null);
+    }
+    setChoices(previous => ({ ...previous, [target.designId]: preference }));
+    if (position + 1 < total) setIndex(position + 1);
+    else navigate(NEXT_PATH);
+  });
+  const press = preference => choose.current(design, index, designs.length, preference);
+
+  function back() {
+    setFailed(null);
+    if (index > 0) setIndex(index - 1);
+    else navigate(-1);
+  }
+
+  return (
+    <section className="taste">
+      <header>
+        <button type="button" onClick={back} disabled={!!saving}
+          aria-label={index > 0 ? '이전 드레스로' : '뒤로'}>‹</button>
+        <h1>취향 탐색</h1>
+      </header>
+      {load.error && (
+        <Problem error={load.error}
+          onRetry={() => setLoad(previous => ({ attempt: previous.attempt + 1, designs: null, error: null }))}>
+          드레스 이미지를 불러오지 못했어요.
+        </Problem>
+      )}
+      {!load.error && !designs && <p role="status">드레스 이미지를 불러오는 중이에요.</p>}
+      {designs && !design && <p role="status">준비된 드레스 이미지가 없어요.</p>}
+      {design && (
+        <>
+          <div className="progress">
+            <div role="progressbar" aria-label="탐색 진행" aria-valuemin={1} aria-valuemax={designs.length}
+              aria-valuenow={index + 1} aria-valuetext={`${designs.length}장 중 ${index + 1}번째`}>
+              <span style={{ width: `${((index + 1) / designs.length) * 100}%` }} />
+            </div>
+            <span aria-hidden="true">{index + 1} / {designs.length}</span>
+          </div>
+          <figure>
+            <img key={design.designId} src={design.imageUrl} alt={`${design.labels.join(', ')} 드레스`} />
+            <figcaption>
+              <small>이 드레스 어때요?</small>
+              <strong>{design.labels.join(' · ')}</strong>
+            </figcaption>
+          </figure>
+          <div className="actions">
+            <button type="button" className="dislike" disabled={!!saving}
+              aria-pressed={choices[design.designId] === 'DISLIKE'} onClick={() => press('DISLIKE')}>
+              <span aria-hidden="true">✕</span> 싫어요
+            </button>
+            <button type="button" className="like" disabled={!!saving}
+              aria-pressed={choices[design.designId] === 'LIKE'} onClick={() => press('LIKE')}>
+              <span aria-hidden="true">♡</span> 좋아요
+            </button>
+          </div>
+          {saving && <p role="status">저장하는 중이에요.</p>}
+          {choices[design.designId] && !saving && !failed && (
+            <p role="status">{choices[design.designId] === 'LIKE' ? '좋아요' : '싫어요'}로 저장돼 있어요. 다시 누르면 바뀌어요.</p>
+          )}
+          {failed && (
+            <Problem error={failed.error} onRetry={() => press(failed.preference)}>
+              저장하지 못했어요. 다시 시도해 주세요.
+            </Problem>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

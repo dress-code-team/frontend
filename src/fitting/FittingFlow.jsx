@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
-import { apiFetch } from '../auth/api.js';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import Attachments from './Attachments.jsx';
+import { requestReport, restoreAttachments } from './attachments.js';
+import { apiFetch, fallbackSessionId } from '../auth/api.js';
 import { TOKEN_KEY } from '../auth/google.js';
 import TabBar from '../nav/TabBar.jsx';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
@@ -28,7 +30,7 @@ function draftOwner() {
     if (Number.isSafeInteger(session.userId) && session.userId > 0) {
       return { key: `fitting-draft-v2:${session.userId}` };
     }
-    const id = session.draftSessionId || crypto.randomUUID();
+    const id = session.draftSessionId || fallbackSessionId();
     return { key: `fitting-draft-v2:session:${id}`, id };
   } catch {
     return null;
@@ -48,7 +50,8 @@ function restoreDraft(key) {
       const value = saved.tags?.[group];
       if (options.includes(value)) tags[group] = value;
     }
-    return { shopName: saved.shopName, freeText: saved.freeText, help: saved.help, tags, ...reviewFields(saved) };
+    return { shopName: saved.shopName, freeText: saved.freeText, help: saved.help, tags,
+      ...reviewFields(saved), ...restoreAttachments(saved) };
   } catch {
     return empty;
   }
@@ -119,6 +122,10 @@ function Review({ draft, update, owner, lockRoute }) {
   const location = useLocation();
   const pending = useRef(false);
   const [saving, setSaving] = useState(false);
+  const [busy, setBusy] = useState('');
+  const isOwner = useCallback(() => !!owner && draftOwner()?.key === owner.key, [owner]);
+  const request = (path, options) => isOwner() ? apiFetch(path, options) : new Response(null, { status: 401 });
+  const waiting = draft.reference && !draft.reference.designId;
   const [error, setError] = useState('');
   const [needsLogin, setNeedsLogin] = useState(false);
   const tags = Object.values(draft.tags).filter(Boolean).join(' · ');
@@ -127,13 +134,13 @@ function Review({ draft, update, owner, lockRoute }) {
 
   async function submit(event) {
     event.preventDefault();
-    if (pending.current) return;
+    if (pending.current || busy || waiting) return;
     if (!validRating(draft.rating)) {
       setError('별점을 선택해 주세요.');
       event.currentTarget.elements.rating[0].focus();
       return;
     }
-    if (!owner || draftOwner()?.key !== owner.key) {
+    if (!isOwner()) {
       setNeedsLogin(true);
       setError('로그인 정보를 확인할 수 없어요. 다시 로그인해 주세요.');
       return;
@@ -145,8 +152,7 @@ function Review({ draft, update, owner, lockRoute }) {
     setError('');
     try {
       // 태그 사전 응답을 기다리는 동안 계정이 바뀌면 저장하지 않는다.
-      const response = await createFitting(draft, (path, options) =>
-        draftOwner()?.key === owner.key ? apiFetch(path, options) : { status: 401 });
+      const response = await createFitting(draft, request);
       if (response.status === 201) {
         // 저장소 오류가 나더라도 완료된 요청을 다시 보내지 않는다.
         let cleanupFailed = false;
@@ -159,12 +165,15 @@ function Review({ draft, update, owner, lockRoute }) {
         } catch {
           cleanupFailed = true;
         }
-        if (form.isConnected) navigate('/home', { replace: true, state: { fittingSaved: true, cleanupFailed } });
+        const reportNotice = await requestReport(request);
+        if (form.isConnected) navigate('/home', { replace: true, state: { fittingSaved: true, cleanupFailed, reportNotice } });
       } else if (response.status === 401) {
         setNeedsLogin(true);
         setError('로그인이 만료됐어요. 다시 로그인해 주세요.');
+      } else if (response.status === 404 && draft.reference) {
+        setError('참고 이미지를 연결할 수 없어요. 이미지를 빼거나 다시 만들어 주세요.');
       } else if (response.status === 400) {
-        setError('샵 이름과 평가 내용을 확인해 주세요.');
+        setError(draft.photoMediaIds?.length ? '첨부 사진과 입력 내용을 확인해 주세요.' : '샵 이름과 평가 내용을 확인해 주세요.');
       } else {
         setError('저장하지 못했어요. 잠시 후 다시 시도해 주세요.');
       }
@@ -180,7 +189,7 @@ function Review({ draft, update, owner, lockRoute }) {
 
   return (
     <form onSubmit={submit} className="review" aria-busy={saving}>
-      <header>{!saving && <Link to="/fittings/new" replace aria-label="기록으로 돌아가기">‹</Link>}드레스 평가</header>
+      <header>{!saving && !busy && <Link to="/fittings/new" replace aria-label="기록으로 돌아가기">‹</Link>}드레스 평가</header>
       <div className="summary">
         <h1>{draft.shopName.trim()}</h1>
         {draft.freeText && <p>{draft.freeText}</p>}
@@ -199,6 +208,8 @@ function Review({ draft, update, owner, lockRoute }) {
           <strong>{draft.rating ? draft.rating + '점' : '선택 전'}</strong>
         </div>
       </fieldset>
+      <Attachments draft={draft} update={update} saving={saving} busy={busy} setBusy={setBusy}
+        request={request} isOwner={isOwner} />
       {['likedText', 'dislikedText'].map(key => (
         <div key={key}>
           <label htmlFor={key}>{key === 'likedText' ? '좋았던 점' : '싫었던 점'} (선택)</label>
@@ -209,7 +220,7 @@ function Review({ draft, update, owner, lockRoute }) {
         </div>
       ))}
       {error && <p role="alert">{error} {needsLogin && <Link to="/">로그인 화면</Link>}</p>}
-      <button type="submit" disabled={saving}>{saving ? '저장 중…' : '저장하고 홈으로'}</button>
+      <button type="submit" disabled={saving || !!busy || !!waiting}>{saving ? '저장 중…' : '저장하고 홈으로'}</button>
     </form>
   );
 }
@@ -248,7 +259,11 @@ function DraftEditor({ owner }) {
       setSaveFailed(true);
     }
   }, [draft, owner]);
-  const update = patch => setDraft(previous => ({ ...previous, ...patch }));
+  const update = useCallback(patch => setDraft(previous => ({
+    ...previous, ...patch,
+    // 이미지 생성에 쓰인 특징을 수정하면 이전 결과와 진행 중인 요청을 연결하지 않는다.
+    ...(('tags' in patch || 'freeText' in patch) && { reference: null }),
+  })), []);
   return (
     <>
       <section className="fitting">

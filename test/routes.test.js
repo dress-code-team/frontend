@@ -76,6 +76,28 @@ function withTokens(value, run, draft = null, key = 'fitting-draft-v2:1') {
   }
 }
 
+test('평가에 촬영 안내와 사진을 표시하고 생성 진행 중에는 이미지 없이 계속하거나 기다린다', () => {
+  const draft = { shopName: '샵', freeText: '진주', help: false, photoMediaIds: [1, 2],
+    reference: { inputDesignId: 3, requestKey: 'pending' } };
+  withTokens(JSON.stringify({ accessToken: 'a', userId: 1 }), () => {
+    const html = render('/fittings/new/review');
+    assert.match(html, /촬영이 허용된 샵.*나만 볼 수 있어요/);
+    assert.match(html, /사진 2 빼기/);
+    assert.match(html, /이미지 없이 계속/);
+    assert.match(html, /type="submit" disabled/);
+    assert.doesNotMatch(html, /src=".*files\/fittings/);
+  }, JSON.stringify(draft));
+});
+
+test('상세 첨부 주소는 인증 조회 전이나 잘못된 경로일 때 이미지 원본에 직접 노출하지 않는다', async () => {
+  const { Thumbnail } = await server.ssrLoadModule('/src/home/Home.jsx');
+  for (const photoUrl of ['https://example.org/files/fittings/19', '/files/fittings/19', 'https://example.org/other']) {
+    const html = renderToStaticMarkup(createElement(Thumbnail, { photoUrl, alt: '피팅 사진 1' }));
+    assert.match(html, photoUrl.endsWith('/other') ? /불러오지 못했어요/ : /불러오는 중/);
+    assert.doesNotMatch(html, /<img|example.org|files\/fittings/);
+  }
+});
+
 test('구버전 로그인은 동일 세션의 초안만 복원한다', () => {
   const draft = JSON.stringify({ shopName: '이전 샵', tags: {}, freeText: '', help: true });
   for (const draftSessionId of ['first', 'second']) {
@@ -269,4 +291,21 @@ test('임시 저장에 실패한 초안은 저장소의 이전 값보다 먼저 
   withTokens(JSON.stringify({ accessToken: 'a', userId: 1 }), () => {
     assert.match(render('/fittings/new'), /value="이전 입력"/);
   }, stale);
+});
+
+test('식별자를 저장하지 못한 구버전 로그인도 로그인한 동안 같은 초안을 찾고, 로그아웃하면 버린다', async () => {
+  const { fallbackSessionId, logout } = await server.ssrLoadModule('/src/auth/api.js');
+  const { holdDraft, releaseDraft } = await server.ssrLoadModule('/src/fitting/draft.js');
+  const key = 'fitting-draft-v2:session:' + fallbackSessionId();
+  holdDraft(key, { shopName: '구버전 입력', tags: {}, freeText: '', help: false, rating: 0, likedText: '', dislikedText: '' });
+  const session = JSON.stringify({ accessToken: 'a' });
+  try {
+    for (const path of ['/fittings/new', '/fittings/new']) {
+      withTokens(session, () => assert.match(render(path), /value="구버전 입력"/));
+    }
+    await logout({ getStorage: () => ({ removeItem() {}, getItem: () => session }), fetch: async () => Response.json({ success: true }) });
+    withTokens(session, () => assert.doesNotMatch(render('/fittings/new'), /구버전 입력/));
+  } finally {
+    releaseDraft(key);
+  }
 });

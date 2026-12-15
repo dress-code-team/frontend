@@ -19,7 +19,28 @@ export function readAccessToken(getStorage) {
 let unsavedSessionId;
 export const fallbackSessionId = () => (unsavedSessionId ??= crypto.randomUUID());
 
+// 로그인 세션을 구분하는 표식. 리프레시 토큰이 바뀌어도 같은 로그인이면 같은 표식을 쓰고,
+// 다른 로그인(다른 계정이나 다시 한 로그인)은 새 표식을 받는다. 갱신 전에 보낸 요청이
+// 다른 세션의 토큰으로 다시 가거나 다른 세션을 지우지 않도록 요청을 시작할 때 캡처해 둔다.
+const lineages = new Map();
+const lineageKey = session => session?.refreshToken || session?.accessToken || null;
+
+function lineageOf(session) {
+  const key = lineageKey(session);
+  if (!key) return null;
+  if (!lineages.has(key)) lineages.set(key, {});
+  return lineages.get(key);
+}
+
+/** 저장된 세션이 요청을 시작할 때 캡처한 세션과 같은 로그인인지 본다. */
+function isSameSession(session, origin) {
+  const key = lineageKey(session);
+  return key ? lineages.get(key) === origin : origin === null;
+}
+
 function endSession(getStorage = sessionStore) {
+  const key = lineageKey(readSession(getStorage));
+  if (key) lineages.delete(key);
   getStorage().removeItem(TOKEN_KEY);
   unsavedSessionId = undefined;
 }
@@ -57,6 +78,10 @@ async function renew(refreshToken, getStorage = sessionStore, fetch) {
   if (!data?.accessToken || !data.refreshToken) throw new Error('토큰 갱신 응답 오류');
   getStorage().setItem(TOKEN_KEY, JSON.stringify(
     { ...session, accessToken: data.accessToken, refreshToken: data.refreshToken }));
+  // 토큰만 바뀌었을 뿐 같은 로그인이므로 표식을 새 리프레시 토큰으로 옮긴다.
+  const lineage = lineages.get(refreshToken);
+  lineages.delete(refreshToken);
+  if (lineage) lineages.set(data.refreshToken, lineage);
   return null;
 }
 
@@ -71,31 +96,52 @@ export async function apiFetch(path, options = {}, { getStorage, fetch = globalT
     if (token) headers.set('Authorization', `Bearer ${token}`);
     return fetch(`/api${path}`, { ...options, headers });
   };
-  const used = readAccessToken(getStorage);
+  const first = readSession(getStorage);
+  const used = first?.accessToken || null;
+  const origin = lineageOf(first);
   const response = await send(used);
   if (response.status !== 401 || !used) return response;
 
   let session = readSession(getStorage);
+  // 응답을 기다리는 동안 다른 로그인으로 바뀌었으면 이 요청은 다시 보내지 않는다.
+  if (!isSameSession(session, origin)) return response;
   // 다른 요청이 이미 갱신했으면 새 토큰으로 바로 다시 보낸다.
-  if (session?.accessToken === used) {
+  if (session.accessToken === used) {
     if (!session.refreshToken) return response;
     const failure = await renewOnce(session.refreshToken, getStorage, fetch);
     if (failure) return failure.clone();
     session = readSession(getStorage);
+    if (!isSameSession(session, origin)) return response;
   }
-  return session?.accessToken && session.accessToken !== used ? send(session.accessToken) : response;
+  return session.accessToken !== used ? send(session.accessToken) : response;
 }
 
-/** 서버 세션을 지우고 토큰을 버린다. 서버가 처리했는지 알 수 없으면 토큰을 두고 false를 돌려준다. */
+/**
+ * 서버 세션을 지우고 토큰을 버린다. 서버가 처리했는지 알 수 없으면 토큰을 두고 false를 돌려준다.
+ * 로그아웃을 시작한 로그인과 같은 로그인일 때만 토큰을 지우므로, 응답을 기다리는 동안
+ * 새로 로그인한 세션은 그대로 남는다.
+ */
 export async function logout(deps = {}) {
+  const first = readSession(deps.getStorage);
+  const used = first?.accessToken;
+  const origin = lineageOf(first);
   let response;
   try {
     response = await apiFetch('/auth/logout', { method: 'POST' }, deps);
   } catch {
     return false;
   }
-  // 갱신까지 거절된 401은 끝난 세션이다.
-  if (!response.ok && response.status !== 401) return false;
+  const current = readSession(deps.getStorage);
+  const same = isSameSession(current, origin);
+  if (response.ok) {
+    if (same) endSession(deps.getStorage);
+    return true;
+  }
+  if (response.status !== 401) return false;
+  // 갱신이 거절돼 세션이 정리됐거나 다른 로그인으로 바뀌었으면 이 로그아웃이 지울 것이 없다.
+  if (!same) return true;
+  // 같은 세션이 남아 있는데 토큰이 갱신된 뒤에도 거절됐으면 서버가 세션을 지웠는지 알 수 없다.
+  if (current?.accessToken !== used) return false;
   endSession(deps.getStorage);
   return true;
 }

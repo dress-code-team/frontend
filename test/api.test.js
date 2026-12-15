@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { apiFetch, logout, readAccessToken } from '../src/auth/api.js';
+import { createFitting } from '../src/fitting/review.js';
+import { saveBaseDesign } from '../src/taste/api.js';
 
 const storage = (value) => () => ({ getItem: () => value });
 const capture = async (url, options) => ({ url, options });
@@ -150,4 +152,149 @@ test('갱신하는 동안 로그아웃했으면 새 토큰을 저장하지 않�
   assert.equal((await apiFetch('/a', {}, api.deps)).status, 401);
   assert.equal(api.saved(), null);
   assert.equal(api.count('/a'), 1);
+});
+
+// ---- 응답을 기다리는 동안 로그인 세션이 바뀌는 경우 (PR #47 리뷰) ----
+
+const other = { accessToken: 'b-access', refreshToken: 'b-refresh', userId: 8 };
+const login = (api, session) => api.storage.setItem('auth-tokens', JSON.stringify(session));
+const usedTokens = api => api.calls.map(call => new Headers(call.options.headers).get('Authorization'));
+const postsTo = (api, path) => api.calls.filter(call => call.url === '/api' + path && call.options.method === 'POST');
+const draft = { shopName: '웨딩샵', rating: 5 };
+
+// 호출 하나를 가로채 응답이 돌아오기 직전에 저장소를 다른 계정으로 바꾼다.
+function swapBefore(api, matches, session = other) {
+  return {
+    ...api.deps,
+    fetch: async (url, options) => {
+      const response = await api.deps.fetch(url, options);
+      if (matches(url, options)) login(api, session);
+      return response;
+    },
+  };
+}
+
+test('401을 받기 직전에 다른 계정으로 바뀌면 이전 요청을 다시 보내지 않는다 (피팅 저장)', async () => {
+  const api = backend({ session: { accessToken: 'old', refreshToken: 'r1', userId: 7 } });
+  const deps = swapBefore(api, url => url === '/api/me/fittings');
+  const response = await createFitting(draft, (path, options) => apiFetch(path, options, deps));
+  assert.equal(response.status, 401);
+  assert.equal(postsTo(api, '/me/fittings').length, 1);
+  assert.equal(api.count('/auth/refresh'), 0);
+  assert.equal(usedTokens(api).includes('Bearer b-access'), false);
+  assert.deepEqual(api.saved(), other);
+});
+
+test('갱신 응답이 도착하기 직전에 다른 계정으로 바뀌면 이전 요청을 다시 보내지 않는다 (피팅 저장)', async () => {
+  const api = backend({
+    session: { accessToken: 'old', refreshToken: 'r1', userId: 7 },
+    refresh: ({ renewed, storage }) => {
+      storage.setItem('auth-tokens', JSON.stringify(other));
+      return renewed();
+    },
+  });
+  const response = await createFitting(draft, (path, options) => apiFetch(path, options, api.deps));
+  assert.equal(response.status, 401);
+  assert.equal(postsTo(api, '/me/fittings').length, 1);
+  assert.equal(usedTokens(api).includes('Bearer b-access'), false);
+  assert.equal(usedTokens(api).includes('Bearer new'), false);
+  // 이전 계정의 갱신 결과가 새 계정의 저장소를 덮어쓰지 않는다.
+  assert.deepEqual(api.saved(), other);
+});
+
+test('같은 세션의 늦은 401은 갱신 없이 새 토큰으로 한 번 다시 보낸다 (피팅 저장)', async () => {
+  const api = backend();
+  let release;
+  const slow = new Promise(resolve => { release = resolve; });
+  const deps = {
+    ...api.deps,
+    fetch: async (url, options) => {
+      if (url === '/api/me/fittings' && options.headers.get('Authorization') === 'Bearer old') await slow;
+      return api.deps.fetch(url, options);
+    },
+  };
+  const late = createFitting(draft, (path, options) => apiFetch(path, options, deps));
+  await apiFetch('/a', {}, deps);
+  release();
+  assert.equal((await late).status, 200);
+  assert.equal(postsTo(api, '/me/fittings').length, 2);
+  assert.equal(api.count('/auth/refresh'), 1);
+  assert.equal(usedTokens(api).at(-1), 'Bearer new');
+});
+
+test('401을 받기 직전에 다른 계정으로 바뀌면 기본 시안도 다시 저장하지 않는다 (05)', async () => {
+  const api = backend({ session: { accessToken: 'old', refreshToken: 'r1', userId: 7 } });
+  const deps = swapBefore(api, url => url === '/api/designs');
+  await assert.rejects(saveBaseDesign([1, 2], deps), { status: 401 });
+  assert.equal(postsTo(api, '/designs').length, 1);
+  assert.equal(api.count('/auth/refresh'), 0);
+  assert.equal(usedTokens(api).includes('Bearer b-access'), false);
+});
+
+test('갱신 응답이 도착하기 직전에 다른 계정으로 바뀌면 기본 시안도 다시 저장하지 않는다 (05)', async () => {
+  const api = backend({
+    session: { accessToken: 'old', refreshToken: 'r1', userId: 7 },
+    refresh: ({ renewed, storage }) => {
+      storage.setItem('auth-tokens', JSON.stringify(other));
+      return renewed();
+    },
+  });
+  await assert.rejects(saveBaseDesign([1, 2], api.deps), { status: 401 });
+  assert.equal(postsTo(api, '/designs').length, 1);
+  assert.equal(usedTokens(api).includes('Bearer new'), false);
+  assert.deepEqual(api.saved(), other);
+});
+
+test('같은 세션의 늦은 401은 기본 시안도 새 토큰으로 한 번 다시 저장한다 (05)', async () => {
+  const api = backend();
+  const data = await saveBaseDesign([1, 2], api.deps).catch(error => error);
+  // 모의 백엔드는 본문을 돌려주지 않아 응답 검증에서 실패하지만, 요청은 갱신 뒤 한 번만 다시 갔다.
+  assert.ok(data);
+  assert.equal(postsTo(api, '/designs').length, 2);
+  assert.equal(api.count('/auth/refresh'), 1);
+  assert.equal(usedTokens(api).at(-1), 'Bearer new');
+});
+
+test('로그아웃이 200으로 끝난 뒤 새 계정이 저장돼도 새 로그인 정보를 지우지 않는다', async () => {
+  const api = backend({ session: { accessToken: 'new', refreshToken: 'r2', userId: 7 } });
+  const deps = swapBefore(api, url => url === '/api/auth/logout');
+  assert.equal(await logout(deps), true);
+  assert.deepEqual(api.saved(), other);
+});
+
+test('같은 계정으로 다시 로그인해도 늦게 끝난 로그아웃이 새 세션을 지우지 않는다', async () => {
+  const api = backend({ session: { accessToken: 'new', refreshToken: 'r2', userId: 7 } });
+  const relogin = { accessToken: 'again', refreshToken: 'r-again', userId: 7 };
+  const deps = swapBefore(api, url => url === '/api/auth/logout', relogin);
+  assert.equal(await logout(deps), true);
+  assert.deepEqual(api.saved(), relogin);
+});
+
+test('로그아웃 도중 같은 세션의 토큰만 갱신되면 정상적으로 지운다', async () => {
+  const api = backend();
+  const [loggedOut, other401] = await Promise.all([logout(api.deps), apiFetch('/a', {}, api.deps)]);
+  assert.equal(loggedOut, true);
+  assert.equal(other401.status, 200);
+  assert.equal(api.count('/auth/refresh'), 1);
+  assert.equal(api.saved(), null);
+});
+
+test('갱신 뒤 다시 보낸 로그아웃이 401이면 새 토큰을 두고 실패를 알린다', async () => {
+  const api = backend();
+  const deps = {
+    ...api.deps,
+    fetch: async (url, options) => {
+      if (url === '/api/auth/logout') {
+        api.calls.push({ url, options });
+        return Response.json({ success: false, code: 'AUTH4011' }, { status: 401 });
+      }
+      return api.deps.fetch(url, options);
+    },
+  };
+  assert.equal(await logout(deps), false);
+  assert.deepEqual(api.calls.map(c => c.url), ['/api/auth/logout', '/api/auth/refresh', '/api/auth/logout']);
+  assert.deepEqual(api.saved(), { accessToken: 'new', refreshToken: 'r2', userId: 7 });
+  // 새 토큰이 남아 있으므로 다시 시도할 수 있다.
+  assert.equal(await logout(api.deps), true);
+  assert.equal(api.saved(), null);
 });

@@ -214,7 +214,19 @@ test('하단 탭 네 개를 보여주고 현재 탭만 표시한다', () => {
 test('아직 없는 화면은 준비 중으로 안내한다', () => {
   withTokens(JSON.stringify({ accessToken: 'a' }), () => {
     assert.match(render('/report'), /<h1>취향 분석<\/h1><p>준비 중이에요/);
-    assert.match(render('/my'), /<h1>마이<\/h1><p>준비 중이에요/);
+  });
+});
+
+test('마이페이지는 내 정보를 읽기 전에도 메뉴를 보여 주고, 저장하는 항목은 잠근다', () => {
+  withTokens(JSON.stringify({ accessToken: 'a' }), () => {
+    const my = render('/my');
+    assert.match(my, /<h1>마이페이지<\/h1>/);
+    assert.match(my, /내 정보를 불러오는 중/);
+    assert.match(my, /<button[^>]*disabled=""[^>]*>닉네임 변경/);
+    assert.match(my, /<input[^>]*role="switch"[^>]*disabled=""/);
+    assert.match(my, /href="\/taste"/);
+    assert.match(my, /href="\/my\/hall"/);
+    assert.doesNotMatch(my, /회원 탈퇴/);
   });
 });
 

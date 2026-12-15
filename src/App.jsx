@@ -6,6 +6,7 @@ import { CALLBACK_PATH } from './auth/google.js';
 import LoginButton from './auth/LoginButton.jsx';
 import RequireLogin from './auth/RequireLogin.jsx';
 import FittingFlow from './fitting/FittingFlow.jsx';
+import MyPage from './member/MyPage.jsx';
 import WeddingHall, { EDIT_PATH as HALL_EDIT_PATH, NEXT_PATH as BASE_PATH } from './hall/WeddingHall.jsx';
 import TabBar from './nav/TabBar.jsx';
 import TasteConfirm, { NEXT_PATH as HALL_PATH } from './taste/TasteConfirm.jsx';
@@ -52,7 +53,7 @@ export default function App() {
           <Route path="/home" element={withTabs('home', <Home />)} />
           <Route path="/fittings/:fittingId" element={withTabs('home', <RecordPage />)} />
           <Route path="/report" element={withTabs('report', <ComingSoon title="취향 분석" />)} />
-          <Route path="/my" element={withTabs('my', <ComingSoon title="마이" />)} />
+          <Route path="/my" element={withTabs('my', <MyPage />)} />
         </Route>
         <Route path="/fittings/new/*" element={<RequireLogin><FittingFlow /></RequireLogin>} />
         <Route path={CALLBACK_PATH} element={<GoogleCallback />} />

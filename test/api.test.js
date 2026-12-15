@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { apiFetch, logout, readAccessToken } from '../src/auth/api.js';
+import { apiFetch, clearSession, currentSession, logout, readAccessToken } from '../src/auth/api.js';
 import { createFitting } from '../src/fitting/review.js';
 import { saveBaseDesign } from '../src/taste/api.js';
 
@@ -134,14 +134,38 @@ test('이미 끝난 세션의 로그아웃은 토큰을 지운다', async () => 
   assert.equal(api.saved(), null);
 });
 
-test('로그아웃을 서버에 알리지 못하면 토큰을 두고 실패를 알린다', async () => {
+test('로그아웃을 서버에 알리지 못하면 토큰을 두고 unreachable을 돌려준다', async () => {
   const offline = backend();
-  assert.equal(await logout({ ...offline.deps, fetch: async () => { throw new TypeError('offline'); } }), false);
+  assert.equal(await logout({ ...offline.deps, fetch: async () => { throw new TypeError('offline'); } }), 'unreachable');
   assert.equal(offline.saved().accessToken, 'old');
 
+  // 갱신 중 서버 오류, 갱신 중 연결 오류, 로그아웃 자체의 서버 오류도 알리지 못한 것이다.
   const down = backend({ refresh: ({ reply }) => reply(503) });
-  assert.equal(await logout(down.deps), false);
+  assert.equal(await logout(down.deps), 'unreachable');
   assert.equal(down.saved().refreshToken, 'r1');
+
+  const dropped = backend({ refresh: () => { throw new TypeError('offline'); } });
+  assert.equal(await logout(dropped.deps), 'unreachable');
+  assert.equal(dropped.saved().refreshToken, 'r1');
+
+  const broken = backend({ session: { accessToken: 'new', refreshToken: 'r2', userId: 7 } });
+  const failing = { ...broken.deps, fetch: async () => Response.json({ success: false }, { status: 500 }) };
+  assert.equal(await logout(failing), 'unreachable');
+  assert.equal(broken.saved().accessToken, 'new');
+});
+
+test('알리지 못한 로그아웃은 시작할 때의 세션일 때만 clearSession으로 지운다', async () => {
+  const api = backend();
+  const mark = currentSession(api.deps.getStorage);
+  assert.equal(clearSession(mark, api.deps.getStorage), true);
+  assert.equal(api.saved(), null);
+
+  // 기다리는 동안 다른 계정이 로그인했으면 지우지 않는다.
+  const swapped = backend();
+  const early = currentSession(swapped.deps.getStorage);
+  login(swapped, other);
+  assert.equal(clearSession(early, swapped.deps.getStorage), false);
+  assert.deepEqual(swapped.saved(), other);
 });
 
 test('갱신하는 동안 로그아웃했으면 새 토큰을 저장하지 않고 다시 보내지 않는다', async () => {
@@ -279,7 +303,7 @@ test('로그아웃 도중 같은 세션의 토큰만 갱신되면 정상적으�
   assert.equal(api.saved(), null);
 });
 
-test('갱신 뒤 다시 보낸 로그아웃이 401이면 새 토큰을 두고 실패를 알린다', async () => {
+test('갱신 뒤 다시 보낸 로그아웃이 401이면 새 토큰을 두고 rejected를 돌려준다', async () => {
   const api = backend();
   const deps = {
     ...api.deps,
@@ -291,7 +315,7 @@ test('갱신 뒤 다시 보낸 로그아웃이 401이면 새 토큰을 두고 �
       return api.deps.fetch(url, options);
     },
   };
-  assert.equal(await logout(deps), false);
+  assert.equal(await logout(deps), 'rejected');
   assert.deepEqual(api.calls.map(c => c.url), ['/api/auth/logout', '/api/auth/refresh', '/api/auth/logout']);
   assert.deepEqual(api.saved(), { accessToken: 'new', refreshToken: 'r2', userId: 7 });
   // 새 토큰이 남아 있으므로 다시 시도할 수 있다.

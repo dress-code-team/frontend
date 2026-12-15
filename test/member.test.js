@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { TOKEN_KEY } from '../src/auth/google.js';
-import { fetchMe, invalidNickname, saveNickname } from '../src/member/api.js';
+import { fetchMe, invalidNickname, saveNickname, signOut } from '../src/member/api.js';
 import { ApiError } from '../src/taste/api.js';
 
 const getStorage = () => ({ getItem: key => (key === TOKEN_KEY ? JSON.stringify({ accessToken: 'token' }) : null) });
@@ -41,4 +41,46 @@ test('닉네임은 공백을 뺀 1~20자다', () => {
     assert.equal(invalidNickname(name), null, name);
   }
   for (const name of ['', '   ', '가'.repeat(21)]) assert.match(invalidNickname(name), /1~20자/);
+});
+
+// 로그아웃 정책: 토큰을 갱신한 뒤에도 거절됐을 때만 실패, 서버에 알리지 못하면 토큰을 지운다.
+function session(logoutReply) {
+  const items = new Map([[TOKEN_KEY, JSON.stringify({ accessToken: 'old', refreshToken: 'r1', userId: 7 })]]);
+  const storage = {
+    getItem: key => items.get(key) ?? null,
+    setItem: (key, value) => items.set(key, value),
+    removeItem: key => items.delete(key),
+  };
+  const calls = [];
+  const fetch = async (url, options) => {
+    calls.push(url);
+    if (url === '/api/auth/refresh') {
+      return Response.json({ success: true, data: { accessToken: 'new', refreshToken: 'r2' } });
+    }
+    return logoutReply(options.headers.get('Authorization'));
+  };
+  return { calls, tokens: () => JSON.parse(items.get(TOKEN_KEY) ?? 'null'), deps: { getStorage: () => storage, fetch } };
+}
+
+test('로그아웃이 끝나면 토큰을 지우고 완료로 본다', async () => {
+  const done = session(token => (token === 'Bearer new' ? Response.json({ success: true }) : new Response(null, { status: 401 })));
+  assert.equal(await signOut(done.deps), 'done');
+  assert.equal(done.tokens(), null);
+});
+
+test('서버에 알리지 못해도 토큰을 지우고 완료로 본다', async () => {
+  const offline = session(() => { throw new TypeError('offline'); });
+  assert.equal(await signOut(offline.deps), 'done');
+  assert.equal(offline.tokens(), null);
+
+  const down = session(() => Response.json({ success: false }, { status: 500 }));
+  assert.equal(await signOut(down.deps), 'done');
+  assert.equal(down.tokens(), null);
+});
+
+test('갱신한 뒤에도 거절되면 새 토큰을 두고 실패로 알려 다시 시도하게 한다', async () => {
+  const rejected = session(() => Response.json({ success: false, code: 'AUTH4011' }, { status: 401 }));
+  assert.equal(await signOut(rejected.deps), 'failed');
+  assert.deepEqual(rejected.calls, ['/api/auth/logout', '/api/auth/refresh', '/api/auth/logout']);
+  assert.deepEqual(rejected.tokens(), { accessToken: 'new', refreshToken: 'r2', userId: 7 });
 });

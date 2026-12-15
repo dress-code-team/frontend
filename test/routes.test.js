@@ -66,9 +66,13 @@ test('구글 콜백 경로에서 진행 상태를 표시한다', () => {
   assert.match(render('/auth/google/callback'), /로그인하는 중입니다/);
 });
 
-function withTokens(value, run, draft = null, key = 'fitting-draft-v2:1') {
+// terms는 이 브라우저에 남긴 용어 설명 보기 설정('true' | 'false')이다.
+function withTokens(value, run, draft = null, key = 'fitting-draft-v2:1', terms = null) {
   const items = new Map([[TOKEN_KEY, value], [key, draft]]);
-  globalThis.window = { sessionStorage: { getItem: key => items.get(key) ?? null } };
+  globalThis.window = {
+    sessionStorage: { getItem: key => items.get(key) ?? null },
+    localStorage: { getItem: key => (key === 'terminology-enabled' ? terms : null) },
+  };
   try {
     run();
   } finally {
@@ -93,8 +97,32 @@ test('평가 화면을 새로 열어도 같은 탭의 입력 초안을 복원한
     assert.match(review, /레이스/);
     assert.match(review, /진주/);
     assert.match(review, /href="\/fittings\/new"/);
-    assert.doesNotMatch(render('/fittings/new'), /class="guide"/);
-  }, JSON.stringify({ shopName: '테스트샵', tags: { 소재: '레이스' }, freeText: '진주', help: false }));
+  }, JSON.stringify({ shopName: '테스트샵', tags: { 소재: '레이스' }, freeText: '진주' }));
+});
+
+test('용어 설명 보기는 저장된 설정이 기준이고, 이전 초안에 남은 값은 따르지 않는다', () => {
+  const session = JSON.stringify({ accessToken: 'a', userId: 1 });
+  const key = 'fitting-draft-v2:1';
+  const legacy = help => JSON.stringify({ shopName: '테스트샵', tags: {}, freeText: '', help });
+  // 설정이 꺼져 있으면 초안에 help: true가 남아 있어도 설명을 숨긴다.
+  withTokens(session, () => {
+    const form = render('/fittings/new');
+    assert.doesNotMatch(form, /class="guide"/);
+    assert.doesNotMatch(form, /role="switch"[^>]*checked/);
+    assert.match(form, /value="테스트샵"/);
+  }, legacy(true), key, 'false');
+  // 설정이 켜져 있으면 초안에 help: false가 남아 있어도 설명을 보여 준다.
+  withTokens(session, () => {
+    const form = render('/fittings/new');
+    assert.match(form, /class="guide"/);
+    assert.match(form, /role="switch"[^>]*checked/);
+  }, legacy(false), key, 'true');
+  // 남긴 설정이 없으면 켠다. help가 없는 새 초안도 복원한다.
+  withTokens(session, () => {
+    const form = render('/fittings/new');
+    assert.match(form, /class="guide"/);
+    assert.match(form, /value="테스트샵"/);
+  }, JSON.stringify({ shopName: '테스트샵', tags: {}, freeText: '' }), key);
 });
 
 test('손상된 초안은 무시하고 기록 화면에서 다시 시작한다', () => {
@@ -226,6 +254,7 @@ test('마이페이지는 내 정보를 읽기 전에도 메뉴를 보여 주고,
     assert.match(my, /<input[^>]*role="switch"[^>]*disabled=""/);
     assert.match(my, /href="\/taste"/);
     assert.match(my, /href="\/my\/hall"/);
+    assert.match(my, /<h2>계정<\/h2><button[^>]*>로그아웃<\/button>/);
     assert.doesNotMatch(my, /회원 탈퇴/);
   });
 });

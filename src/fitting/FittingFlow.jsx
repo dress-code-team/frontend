@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { apiFetch, fallbackSessionId } from '../auth/api.js';
 import { TOKEN_KEY } from '../auth/google.js';
 import TabBar from '../nav/TabBar.jsx';
+import { useTermsSetting } from '../taste/useTermsSetting.js';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 import './fitting.css';
 import { heldDraft, holdDraft, releaseDraft } from './draft.js';
@@ -36,19 +37,19 @@ function draftOwner() {
 }
 
 function restoreDraft(key) {
-  const empty = { shopName: '', tags: {}, freeText: '', help: true, ...reviewFields({}) };
+  // 용어 설명 보기는 회원 설정이 기준이라 초안에 넣지 않는다. 이전 초안에 남은 값은 읽어도 쓰지 않는다.
+  const empty = { shopName: '', tags: {}, freeText: '', ...reviewFields({}) };
   if (!key) return empty;
   try {
     const saved = JSON.parse(window.sessionStorage.getItem(key));
     if (typeof saved?.shopName !== 'string' || typeof saved.freeText !== 'string'
-      || typeof saved.help !== 'boolean'
       || [...saved.freeText].length > 100) return empty;
     const tags = {};
     for (const [group, options] of groups) {
       const value = saved.tags?.[group];
       if (options.includes(value)) tags[group] = value;
     }
-    return { shopName: saved.shopName, freeText: saved.freeText, help: saved.help, tags, ...reviewFields(saved) };
+    return { shopName: saved.shopName, freeText: saved.freeText, tags, ...reviewFields(saved) };
   } catch {
     return empty;
   }
@@ -72,7 +73,7 @@ export function TagSelector({ selections, onSelect }) {
   ));
 }
 
-function FittingForm({ draft, update }) {
+function FittingForm({ draft, update, help, onHelp }) {
   const navigate = useNavigate();
   const shop = useRef(null);
   const [error, setError] = useState('');
@@ -99,10 +100,10 @@ function FittingForm({ draft, update }) {
         onChange={e => { update({ shopName: e.target.value }); setError(''); }} />
       <small id="shop-help" role={error ? 'alert' : undefined}>{error || '이름만 적으면 돼요'}</small>
       <label className="terms">용어 설명 보기
-        <input type="checkbox" role="switch" checked={draft.help}
-          onChange={e => update({ help: e.target.checked })} />
+        <input type="checkbox" role="switch" checked={help}
+          onChange={e => onHelp(e.target.checked)} />
       </label>
-      {draft.help && <p className="guide">A라인은 허리에서 아래로 자연스럽게 퍼지고, 머메이드는 무릎 아래부터 퍼져요. 오프숄더는 어깨선이 드러나고, 바스크는 허리가 V자로 내려와요.</p>}
+      {help && <p className="guide">A라인은 허리에서 아래로 자연스럽게 퍼지고, 머메이드는 무릎 아래부터 퍼져요. 오프숄더는 어깨선이 드러나고, 바스크는 허리가 V자로 내려와요.</p>}
       <TagSelector selections={draft.tags}
         onSelect={(group, value) => update({ tags: { ...draft.tags, [group]: value } })} />
       <label htmlFor="extra">기타 (직접 입력)</label>
@@ -226,6 +227,8 @@ function DraftEditor({ owner }) {
   // 메모리에 남은 초안이 있으면 저장소의 것보다 최신이다.
   const [draft, setDraft] = useState(() => heldDraft(owner?.key) ?? restoreDraft(owner?.key));
   const [saveFailed, setSaveFailed] = useState(false);
+  // 08에서 바꾼 값은 서버 기본값으로 저장돼 마이페이지·취향 확인(03)과 같이 쓴다.
+  const [help, setHelp] = useTermsSetting();
   useEffect(() => {
     try {
       if (!owner) return;
@@ -255,7 +258,7 @@ function DraftEditor({ owner }) {
         {!owner && <p role="alert">초안을 임시 저장하려면 다시 로그인해 주세요.</p>}
         {saveFailed && <p role="alert">임시 저장을 할 수 없어요. 새로고침하면 입력한 내용이 사라질 수 있어요.</p>}
         <Routes location={lockedRoute ?? location}>
-          <Route index element={<FittingForm draft={draft} update={update} />} />
+          <Route index element={<FittingForm draft={draft} update={update} help={help} onHelp={setHelp} />} />
           <Route path="review" element={<Review draft={draft} update={update} owner={owner} lockRoute={lockRoute} />} />
           <Route path="*" element={<Navigate to="/fittings/new" replace />} />
         </Routes>

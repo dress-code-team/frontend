@@ -1,3 +1,4 @@
+import { clearSession, currentSession, logout } from '../auth/api.js';
 import { ApiError, request } from '../taste/api.js';
 
 export const NICKNAME_LIMIT = 20;
@@ -27,4 +28,17 @@ export function invalidNickname(nickname) {
   const length = [...nickname.trim()].length;
   if (length === 0 || length > NICKNAME_LIMIT) return `닉네임은 1~${NICKNAME_LIMIT}자로 입력해 주세요.`;
   return null;
+}
+
+/**
+ * 마이페이지 로그아웃. 'done'이면 로그인 화면으로 보내고, 'failed'면 토큰을 둔 채 실패를 알려
+ * 다시 시도하게 한다. 서버에 알리지 못했을 때는 토큰을 지우고 'done'으로 본다.
+ * 갱신 뒤에도 서버가 거절한 경우만 서버 세션이 남았을 수 있어 'failed'다.
+ */
+export async function signOut(deps = {}) {
+  const mark = currentSession(deps.getStorage);
+  const result = await logout(deps);
+  if (result === 'rejected') return 'failed';
+  if (result === 'unreachable') clearSession(mark, deps.getStorage);
+  return 'done';
 }

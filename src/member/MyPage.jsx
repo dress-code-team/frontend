@@ -1,19 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { EDIT_PATH as HALL_EDIT_PATH } from '../hall/WeddingHall.jsx';
 import { TABS } from '../nav/TabBar.jsx';
 import { saveTermsSetting, singleFlight } from '../taste/api.js';
 import Problem from '../taste/Problem.jsx';
 import { BACK_PATH as EXPLORE_PATH } from '../taste/TasteConfirm.jsx';
 import { readTermsEnabled, writeTermsEnabled } from '../taste/terms.js';
-import { fetchMe, invalidNickname, saveNickname } from './api.js';
+import { fetchMe, invalidNickname, saveNickname, signOut } from './api.js';
 import '../taste/taste.css';
 import './member.css';
 
 const PROFILE_ICON = TABS.find(tab => tab.id === 'my').icon;
+// 로그아웃하면 이동하는 첫(로그인) 화면.
+export const LOGIN_PATH = '/';
 
 // context/design/screens/11-my.png 배치.
 export default function MyPage() {
+  const navigate = useNavigate();
   const [load, setLoad] = useState({ attempt: 0, ready: false, error: null });
   const [nickname, setNickname] = useState(null);
   const [help, setHelp] = useState(readTermsEnabled);
@@ -23,6 +26,14 @@ export default function MyPage() {
   const [nameNotice, setNameNotice] = useState(null);
   const [savingHelp, setSavingHelp] = useState(false);
   const [helpError, setHelpError] = useState(null);
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutFailed, setSignOutFailed] = useState(false);
+  const mounted = useRef(false);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   useEffect(() => {
     let ignored = false;
@@ -51,6 +62,28 @@ export default function MyPage() {
     } finally {
       setSavingName(false);
     }
+  });
+
+  // 서버에 알리지 못해도 토큰은 지우고 로그인 화면으로 간다. 토큰을 갱신한 뒤에도 거절되면
+  // 서버 세션이 남았을 수 있어 토큰을 두고 실패를 알린다.
+  const leave = useRef(null);
+  leave.current ??= singleFlight(async () => {
+    setSigningOut(true);
+    setSignOutFailed(false);
+    let result;
+    try {
+      result = await signOut();
+    } catch {
+      // 저장소를 지우지 못한 경우처럼 끝났는지 알 수 없으면 실패로 안내한다.
+      result = 'failed';
+    }
+    if (!mounted.current) return;
+    if (result === 'failed') {
+      setSignOutFailed(true);
+      setSigningOut(false);
+      return;
+    }
+    navigate(LOGIN_PATH, { replace: true });
   });
 
   function submit(event) {
@@ -133,6 +166,15 @@ export default function MyPage() {
           onChange={event => toggleHelp(event.target.checked)} />
       </label>
       {helpError && <Problem error={helpError}>설정을 저장하지 못했어요. 다시 시도해 주세요.</Problem>}
+
+      <h2>계정</h2>
+      <button type="button" className="row" onClick={() => leave.current()} disabled={signingOut}>
+        로그아웃
+      </button>
+      {signingOut && <p role="status">로그아웃하는 중이에요.</p>}
+      {signOutFailed && (
+        <div className="problem" role="alert"><p>로그아웃하지 못했어요. 다시 시도해 주세요.</p></div>
+      )}
     </section>
   );
 }

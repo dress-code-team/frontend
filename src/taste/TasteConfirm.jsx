@@ -5,7 +5,7 @@ import {
 } from './api.js';
 import { newRequestKey } from './base.js';
 import {
-  initialSelections, restoredSelections, saveFailureMessage, selectedDescriptions, selectedTagIds,
+  guideMessage, initialSelections, restoredSelections, saveFailureMessage, selectedDescriptions, selectedTagIds,
 } from './confirm.js';
 import Problem from './Problem.jsx';
 import Steps from './Steps.jsx';
@@ -61,7 +61,8 @@ export default function TasteConfirm() {
         if (ignored) return;
         setSelections(restoredSelections(categories, previous.current)
           ?? initialSelections(categories, summary.suggested));
-        setLoad(previous => ({ ...previous, data: { categories, feedbackCount: summary.feedbackCount }, error: null }));
+        const guide = guideMessage(summary.feedbackCount, categories, summary.suggested);
+        setLoad(previous => ({ ...previous, data: { categories, guide }, error: null }));
       },
       error => { if (!ignored) setLoad(previous => ({ ...previous, data: null, error })); },
     );
@@ -129,11 +130,7 @@ export default function TasteConfirm() {
       {categories && (
         <form onSubmit={submit} noValidate>
           <h1>이렇게 채워졌어요</h1>
-          <p>
-            {load.data.feedbackCount > 0
-              ? '탐색 결과로 미리 골랐어요. 피팅 기록과 같은 선택지예요'
-              : '아직 탐색한 결과가 없어요. 마음에 드는 것을 직접 골라 주세요'}
-          </p>
+          <p>{load.data.guide}</p>
           <label className="terms">
             용어 설명 보기
             <input type="checkbox" role="switch" checked={help} onChange={event => toggleHelp(event.target.checked)} />

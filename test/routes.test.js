@@ -335,3 +335,20 @@ test('임시 저장에 실패한 초안은 저장소의 이전 값보다 먼저 
     assert.match(render('/fittings/new'), /value="이전 입력"/);
   }, stale);
 });
+
+test('식별자를 저장하지 못한 구버전 로그인도 로그인한 동안 같은 초안을 찾고, 로그아웃하면 버린다', async () => {
+  const { fallbackSessionId, logout } = await server.ssrLoadModule('/src/auth/api.js');
+  const { holdDraft, releaseDraft } = await server.ssrLoadModule('/src/fitting/draft.js');
+  const key = 'fitting-draft-v2:session:' + fallbackSessionId();
+  holdDraft(key, { shopName: '구버전 입력', tags: {}, freeText: '', help: false, rating: 0, likedText: '', dislikedText: '' });
+  const session = JSON.stringify({ accessToken: 'a' });
+  try {
+    for (const path of ['/fittings/new', '/fittings/new']) {
+      withTokens(session, () => assert.match(render(path), /value="구버전 입력"/));
+    }
+    await logout({ getStorage: () => ({ removeItem() {}, getItem: () => session }), fetch: async () => Response.json({ success: true }) });
+    withTokens(session, () => assert.doesNotMatch(render('/fittings/new'), /구버전 입력/));
+  } finally {
+    releaseDraft(key);
+  }
+});

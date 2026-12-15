@@ -10,7 +10,7 @@ import {
   waitForJob,
 } from '../src/taste/base.js';
 import {
-  initialSelections, restoredSelections, saveFailureMessage, selectedDescriptions, selectedTagIds,
+  guideMessage, initialSelections, restoredSelections, saveFailureMessage, selectedDescriptions, selectedTagIds,
 } from '../src/taste/confirm.js';
 import { TERMS_KEY, readTermsEnabled, termsSaver, writeTermsEnabled } from '../src/taste/terms.js';
 import { afterSave, canChoose, imageStatusOf, resetImage } from '../src/taste/flow.js';
@@ -190,6 +190,14 @@ test('탐색 결과로 미리 고르고, 선택지에 없는 값은 모르겠음
   assert.deepEqual(initialSelections(categories, { SILHOUETTE: 12, MATERIAL: 99, NECKLINE: 31 }),
     { SILHOUETTE: 12, MATERIAL: null });
   assert.deepEqual(initialSelections(categories, {}), { SILHOUETTE: null, MATERIAL: null });
+});
+
+test('미리 고른 분류가 없으면 미리 골랐다고 안내하지 않는다', () => {
+  assert.match(guideMessage(5, categories, { SILHOUETTE: 12 }), /^탐색 결과로 미리 골랐어요/);
+  assert.match(guideMessage(5, categories, {}), /^탐색 결과로는 아직 고르기 어려웠어요/);
+  // 선택지에 없는 태그만 추천되면 화면에는 아무것도 채워지지 않는다.
+  assert.match(guideMessage(5, categories, { MATERIAL: 99 }), /^탐색 결과로는 아직 고르기 어려웠어요/);
+  assert.match(guideMessage(0, categories, {}), /^아직 탐색한 결과가 없어요/);
 });
 
 test('모르겠음으로 둔 분류는 빼고 분류 순서대로 저장한다', () => {

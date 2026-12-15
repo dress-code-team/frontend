@@ -255,11 +255,32 @@ test('하단 탭 네 개를 보여주고 현재 탭만 표시한다', () => {
   }, JSON.stringify({ shopName: '테스트샵', tags: {}, freeText: '', help: true }));
 });
 
-test('아직 없는 화면은 준비 중으로 안내한다', () => {
+test('취향 탭은 리포트를 열고 마이 탭은 준비 중으로 안내한다', () => {
   withTokens(JSON.stringify({ accessToken: 'a' }), () => {
-    assert.match(render('/report'), /<h1>취향 분석<\/h1><p>준비 중이에요/);
+    assert.match(render('/report'), /내 취향 리포트/);
     assert.match(render('/my'), /<h1>마이<\/h1><p>준비 중이에요/);
   });
+});
+
+test('리포트는 0벌에서 과거 결과를 숨기고 1벌부터 분석할 수 있다', async () => {
+  const { ReportView } = await server.ssrLoadModule('/src/report/Report.jsx');
+  const report = { reportId: 1, recordCount: 1, result: {
+    likedTags: ['레이스'], dislikedTags: ['비즈'], translations: [{ original: '가벼워요', term: '경량' }],
+    requestSentence: '가벼운 드레스를 보여 주세요.',
+  } };
+  const view = (count, data, job = {}) => renderToStaticMarkup(createElement(MemoryRouter, null,
+    createElement(ReportView, { rankings: { data: Array(count) }, latest: { data }, job })));
+  const empty = view(0, report);
+  assert.match(empty, /첫 드레스 기록하기/);
+  assert.doesNotMatch(empty, /복사하기|분석하기/);
+  assert.match(view(1, null), /아직 기록이 적어요.*아직 완료된 분석이 없어요.*취향 분석하기/);
+  assert.doesNotMatch(view(3, null), /아직 기록이 적어요/);
+  const pending = view(2, report, { busy: true });
+  assert.match(pending, /이전에 완료한 결과.*레이스.*비즈.*가벼워요.*경량.*가벼운 드레스를 보여 주세요.*복사하기/);
+  assert.doesNotMatch(pending, /다시 분석하기/);
+  assert.match(view(2, report, { error: { message: '분석 실패' } }), /분석 실패.*다시 시도.*복사하기/);
+  assert.match(view(2, report, { error: { status: 409, message: '분석 중' } }), /최신 결과 확인.*복사하기/);
+  assert.match(view(2, report, { id: 2, error: { status: 500 } }), /분석 상태 다시 확인/);
 });
 
 test('로그인 전 화면과 취향 탐색에는 하단 탭이 없다', () => {

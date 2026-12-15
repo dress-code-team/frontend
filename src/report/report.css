@@ -1,0 +1,37 @@
+main:has(.taste-report) { max-width: 390px; margin: 0 auto; padding: 0; background: white; }
+.taste-report {
+  display: flex; flex-direction: column; gap: 12px; box-sizing: border-box;
+  min-height: calc(100dvh - var(--tabbar-space)); padding: 0 20px 20px;
+  color: #2e1c23; font: 15px/1.5 Pretendard, system-ui, sans-serif; word-break: keep-all; overflow-wrap: anywhere;
+}
+.taste-report header { display: flex; align-items: center; gap: 6px; min-height: 56px; }
+.taste-report header a { margin-left: -12px; width: 44px; line-height: 44px; text-align: center; font-size: 28px; text-decoration: none; }
+.taste-report h1 { font-size: 18px; margin: 0; }
+.taste-report h2, .taste-report p { margin: 0; font-size: 15px; }
+.taste-report section { border: 1px solid #eadce1; border-radius: 16px; padding: 14px; }
+.taste-report button {
+  min-height: 44px; padding: 0 14px; background: white; font: inherit; font-weight: 700;
+  border: 1px solid #d8c4cc; border-radius: 12px; color: #853051; cursor: pointer;
+}
+.taste-report [role="alert"] { color: #942b3d; }
+.taste-report .report-count { background: #fdf0f4; border: none; }
+.report-count h2 { display: flex; align-items: center; justify-content: space-between; }
+.report-count strong { color: #a71e50; font-size: 20px; }
+.report-count p, .report-tags p { margin-top: 6px; color: #634751; font-size: 14px; }
+.report-tags { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.report-tags ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
+.report-tags li { padding: 5px 10px; border-radius: 16px; background: #fdf0f4; font-size: 14px; }
+.report-tags section + section li { background: #f4f1f2; }
+.report-words dl { margin: 10px 0 0; }
+.report-words dl + dl { border-top: 1px solid #eadce1; padding-top: 10px; }
+.report-words dt { color: #765965; font-size: 13px; }
+.report-words dd { margin: 2px 0 6px; }
+.taste-report .report-sentence { background: #39212e; color: white; border: none; }
+.report-sentence h2 { color: #ffd6e5; font-size: 14px; }
+.report-sentence p { margin: 10px 0; white-space: pre-wrap; user-select: text; font-size: 17px; font-weight: 600; }
+.report-sentence button { background: transparent; color: white; border-color: #986c80; }
+.report-sentence span:not(:empty) { display: block; margin-top: 8px; font-size: 14px; }
+.report-record {
+  display: grid; place-items: center; margin-top: auto; min-height: 52px; border-radius: 12px;
+  background: #d02f68; color: white; font-weight: 700; text-decoration: none;
+}

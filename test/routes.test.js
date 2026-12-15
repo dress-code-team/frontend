@@ -76,6 +76,28 @@ function withTokens(value, run, draft = null, key = 'fitting-draft-v2:1') {
   }
 }
 
+test('평가에 촬영 안내와 사진을 표시하고 생성 진행 중에는 이미지 없이 계속하거나 기다린다', () => {
+  const draft = { shopName: '샵', freeText: '진주', help: false, photoMediaIds: [1, 2],
+    reference: { inputDesignId: 3, requestKey: 'pending' } };
+  withTokens(JSON.stringify({ accessToken: 'a', userId: 1 }), () => {
+    const html = render('/fittings/new/review');
+    assert.match(html, /촬영이 허용된 샵.*나만 볼 수 있어요/);
+    assert.match(html, /사진 2 빼기/);
+    assert.match(html, /이미지 없이 계속/);
+    assert.match(html, /type="submit" disabled/);
+    assert.doesNotMatch(html, /src=".*files\/fittings/);
+  }, JSON.stringify(draft));
+});
+
+test('상세 첨부 주소는 인증 조회 전이나 잘못된 경로일 때 이미지 원본에 직접 노출하지 않는다', async () => {
+  const { Thumbnail } = await server.ssrLoadModule('/src/home/Home.jsx');
+  for (const photoUrl of ['https://example.org/files/fittings/19', '/files/fittings/19', 'https://example.org/other']) {
+    const html = renderToStaticMarkup(createElement(Thumbnail, { photoUrl, alt: '피팅 사진 1' }));
+    assert.match(html, photoUrl.endsWith('/other') ? /불러오지 못했어요/ : /불러오는 중/);
+    assert.doesNotMatch(html, /<img|example.org|files\/fittings/);
+  }
+});
+
 test('구버전 로그인은 동일 세션의 초안만 복원한다', () => {
   const draft = JSON.stringify({ shopName: '이전 샵', tags: {}, freeText: '', help: true });
   for (const draftSessionId of ['first', 'second']) {

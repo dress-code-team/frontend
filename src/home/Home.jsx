@@ -26,9 +26,10 @@ function useResource(load) {
   };
 }
 
-function Thumbnail({ url }) {
-  const path = photoPath(url);
-  const [src, setSrc] = useState(path ? null : url);
+export function Thumbnail({ url, photoUrl, alt = '' }) {
+  // 첨부 전용 주소는 인증 경로로 읽을 수 없더라도 img src로 직접 사용하지 않는다.
+  const path = photoPath(photoUrl ?? url);
+  const [src, setSrc] = useState(path ? undefined : (url ?? null));
   useEffect(() => {
     if (!path) return;
     const controller = new AbortController();
@@ -47,8 +48,10 @@ function Thumbnail({ url }) {
   }, [path]);
 
   return (
-    <span className="dress-thumb" aria-hidden="true">
-      {src ? <img src={src} alt="" onError={() => setSrc(null)} /> : (
+    <span className="dress-thumb" aria-hidden={alt ? undefined : true}>
+      {src ? <img src={src} alt={alt} onError={() => setSrc(null)} /> : alt ? (
+        <small>{src === undefined ? '불러오는 중…' : '사진을 불러오지 못했어요.'}</small>
+      ) : (
         <svg viewBox="0 0 32 40" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
           <path d="M9 3v6l4 7C8 21 6 26 3 35q13 5 26 0c-3-9-5-14-10-19l4-7V3M9 9q4-3 7 1 3-4 7-1M13 16h6M15 20l-4 14m6-14 4 14" />
         </svg>
@@ -123,12 +126,13 @@ export function Rankings({ data, error, retry }) {
 }
 
 export default function Home() {
-  const { login, fittingSaved, cleanupFailed } = useLocation().state ?? {};
+  const { login, fittingSaved, cleanupFailed, reportNotice } = useLocation().state ?? {};
   const rankings = useResource(loadRankings);
   return (
     <section className="tour-home">
       <h1>드레스코드</h1>
       {fittingSaved && <p role="status">드레스 기록을 저장했어요.</p>}
+      {reportNotice && <p role="status">{reportNotice}</p>}
       {cleanupFailed && <p role="alert">임시 초안이 남아 있을 수 있어요. 같은 기록을 다시 저장하지 않도록 확인해 주세요.</p>}
       {login && <p role="status">{login.nickname}님, {login.isNewUser ? '가입을 환영합니다.' : '다시 오셨네요.'}</p>}
       <BaseCard />
@@ -157,6 +161,12 @@ function Record({ id }) {
         : !data ? <p role="status">기록을 불러오는 중이에요.</p>
         : <>
           <div className="dress-row"><Summary item={data} /></div>
+          {data.photos?.length > 0 && <>
+            <h2>첨부 사진</h2>
+            <div className="fitting-photos">
+              {data.photos.map((photo, i) => <Thumbnail key={photo.mediaId} photoUrl={photo.url} alt={`피팅 사진 ${i + 1}`} />)}
+            </div>
+          </>}
           {data.likedText && <><h2>좋았던 점</h2><p>{data.likedText}</p></>}
           {data.dislikedText && <><h2>싫었던 점</h2><p>{data.dislikedText}</p></>}
         </>}

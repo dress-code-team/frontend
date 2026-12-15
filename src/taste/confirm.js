@@ -8,6 +8,15 @@ export function initialSelections(categories, suggested) {
   return selections;
 }
 
+/** 화면 위쪽 안내. 평가는 했지만 미리 고른 분류가 하나도 없으면 미리 골랐다고 하지 않는다. */
+export function guideMessage(feedbackCount, categories, suggested) {
+  if (feedbackCount <= 0) return '아직 탐색한 결과가 없어요. 마음에 드는 것을 직접 골라 주세요';
+  const prefilled = Object.values(initialSelections(categories, suggested)).some(tagId => tagId !== null);
+  return prefilled
+    ? '탐색 결과로 미리 골랐어요. 피팅 기록과 같은 선택지예요'
+    : '탐색 결과로는 아직 고르기 어려웠어요. 마음에 드는 것을 직접 골라 주세요';
+}
+
 /**
  * 기본 시안 화면에서 돌아왔을 때 직전에 낸 선택. 지금 선택지에 없는 값은 모르겠음으로 두고,
  * 되살릴 것이 하나도 없으면 null을 돌려줘 탐색 결과로 채우게 한다.

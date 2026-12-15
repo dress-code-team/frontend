@@ -54,6 +54,28 @@ test('순위 카드와 빈 목록, 재시도, 로그인 만료를 구분한다',
   assert.match(list({ error: { status: 401 } }), /로그인 화면으로/);
 });
 
+test('상세는 여섯 분류의 비교 결과와 일치율을 표시하고 비교 불가와 실제 0%를 구분한다', async () => {
+  const { RecordDetail } = await server.ssrLoadModule('/src/fitting/RecordPage.jsx');
+  for (const [matchPercent, matchedCount] of [[83, 5], [100, 6], [50, 3], [0, 0], [null, 0]]) {
+    const data = {
+      sequenceNo: 2, shopName: '샵', rating: 4, matchPercent, matchedCount,
+      comparedCount: matchPercent === null ? 0 : 6, freeText: '긴 소매', likedText: '진주', dislikedText: '무게',
+      photos: [{ mediaId: 1, url: '/files/fittings/1' }, { mediaId: 2, url: '/files/fittings/2' }],
+      comparisons: Array.from({ length: 6 }, (_, i) => ({
+        categoryCode: String(i), categoryLabel: '분류' + i, tagLabel: '선택' + i,
+        result: matchPercent === null ? 'SKIPPED' : i < matchedCount ? 'MATCH' : 'DIFF',
+      })),
+    };
+    const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(RecordDetail, { data })));
+    assert.equal((html.match(/<dt>/g) ?? []).length, 6);
+    assert.equal((html.match(/>일치</g) ?? []).length, matchedCount);
+    assert.equal((html.match(/>다름</g) ?? []).length, data.comparedCount - matchedCount);
+    assert.equal((html.match(/>비교 제외</g) ?? []).length, 6 - data.comparedCount);
+    assert.ok(html.includes(matchPercent === null ? '비교 불가' : '>' + matchPercent + '%'));
+    assert.match(html, /긴 소매.*진주.*무게.*첨부 사진/);
+  }
+});
+
 test('알 수 없는 경로에서 홈으로 복귀할 수 있다', () => {
   assert.match(render('/missing'), /href="\/"/);
 });

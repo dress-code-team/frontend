@@ -1,0 +1,50 @@
+.record-header, .record-overview, .record-actions { display: flex; align-items: center; gap: 10px; }
+.record-header .home-return { display: grid; place-items: center; width: 44px; margin-left: -14px; padding: 0; font-size: 30px; }
+.record-header h1 { font-size: 18px; margin: 16px 0; }
+.record-image { position: relative; margin: 0; }
+.record-image .dress-thumb { aspect-ratio: 7 / 6; border-radius: 16px; }
+.record-image img { object-fit: contain; }
+.record-image figcaption {
+  position: absolute; left: 10px; bottom: 10px; border-radius: 8px; padding: 5px 9px;
+  color: #634751; background: rgb(255 255 255 / 94%); font-size: 12px;
+}
+.record-overview { justify-content: space-between; margin: 16px 0; }
+.record-overview > div:first-child { display: grid; gap: 2px; min-width: 0; color: #634751; }
+.record-overview > div:first-child strong { font-size: 20px; color: #2e1c23; }
+.record-overview .dress-stars { font-size: 19px; }
+.record-overview .dress-match { flex-shrink: 0; }
+.record-overview .dress-match strong { font-size: 28px; color: #98234f; }
+.record-comparisons { margin: 0; padding: 10px 14px; border: 1px solid #eadfe3; border-radius: 16px; }
+.record-comparisons > div {
+  display: grid; align-items: center; gap: 8px; grid-template-columns: 5.5em 1fr auto;
+  min-height: 36px; font-size: 14px;
+}
+.record-comparisons dt { color: #725962; }
+.record-comparisons dd { margin: 0; font-weight: 700; }
+.comparison-result { color: #634751; background: #f6f3f4; padding: 4px 8px; border-radius: 8px; font-size: 12px; }
+.comparison-result[data-result=MATCH] { background: #fdf0f4; color: #98234f; }
+.comparison-result[data-result=DIFF] { background: #f0edf9; color: #604390; }
+.record-detail h2 { font-size: 16px; margin: 18px 0 5px; }
+.record-detail p { margin: 0; line-height: 1.65; }
+.record-detail [role=status] { margin-top: 12px; }
+.record-detail [role=alert] { color: #ad2348; }
+.record-actions { margin-top: auto; padding: 20px 0; }
+.record-detail > .record-actions, .record-edit > .record-actions {
+  position: sticky; bottom: var(--tabbar-space); background: linear-gradient(transparent, white 16px);
+}
+.record-actions button, .fitting .record-actions button[type=submit] {
+  flex: 1; min-height: 48px; border-radius: 12px; border: 1px solid #deced4;
+  background: white; color: #634751; font: inherit; font-weight: 700; margin: 0; cursor: pointer;
+}
+.record-actions .edit, .fitting .record-actions button[type=submit] {
+  border-color: #d02f68; background: #d02f68; color: white;
+}
+.record-actions .danger { background: #ad2348; border-color: #ad2348; color: white; }
+.record-actions button:disabled { opacity: .55; cursor: default; }
+.record-detail dialog { width: min(350px, 90vw); border: 0; border-radius: 18px; padding: 20px; color: inherit; }
+.record-detail dialog::backdrop { background: rgb(46 28 35 / 45%); }
+.record-detail dialog h2 { margin-top: 0; }
+.record-detail dialog .record-actions { padding-bottom: 0; }
+.record-edit fieldset > label { font-weight: 700; }
+.record-edit > fieldset:first-of-type > input { margin-bottom: 18px; }
+.record-edit :is(input, textarea, button) { scroll-margin-bottom: 92px; }

@@ -64,13 +64,13 @@ export async function generateReference(reference, signal, deps) {
 }
 
 // 피팅 저장이 끝난 뒤에만 호출한다. 분석 실패 때문에 피팅을 중복 저장하지 않는다.
-export async function requestReport(request = apiFetch) {
+export async function requestReport(request = apiFetch, editing = false) {
   try {
     const response = await request('/taste-reports', { method: 'POST', signal: AbortSignal.timeout(5000) });
     if (response.status === 409) return '이미 취향을 분석하고 있어요.';
     if (response.status === 202) {
       const { data } = await response.json();
-      if (positive(data?.reportId)) return '새 기록으로 취향 분석을 시작했어요.';
+      if (positive(data?.reportId)) return editing ? '수정한 기록으로 취향 분석을 시작했어요.' : '새 기록으로 취향 분석을 시작했어요.';
     }
   } catch {
     // 피팅 저장 성공과 별개로 홈에서 안내한다.

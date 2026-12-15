@@ -14,6 +14,25 @@ const PROFILE_ICON = TABS.find(tab => tab.id === 'my').icon;
 // 로그아웃하면 이동하는 첫(로그인) 화면.
 export const LOGIN_PATH = '/';
 
+/**
+ * 로그아웃을 끝내고 로그인 화면으로 보낸다. 서버가 거절해도 토큰은 지우므로(signOut) 'done'이면
+ * 늘 이동한다. 저장소를 지우지 못하는 등 끝났는지 알 수 없을 때만 실패를 알리고 이동하지 않는다.
+ */
+export async function leaveAccount(navigate, onFailed, run = signOut) {
+  let result;
+  try {
+    result = await run();
+  } catch {
+    result = 'failed';
+  }
+  if (result === 'failed') {
+    onFailed();
+    return false;
+  }
+  navigate(LOGIN_PATH, { replace: true });
+  return true;
+}
+
 // context/design/screens/11-my.png 배치.
 export default function MyPage() {
   const navigate = useNavigate();
@@ -28,12 +47,6 @@ export default function MyPage() {
   const [helpError, setHelpError] = useState(null);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutFailed, setSignOutFailed] = useState(false);
-  const mounted = useRef(false);
-
-  useEffect(() => {
-    mounted.current = true;
-    return () => { mounted.current = false; };
-  }, []);
 
   useEffect(() => {
     let ignored = false;
@@ -64,26 +77,15 @@ export default function MyPage() {
     }
   });
 
-  // 서버에 알리지 못해도 토큰은 지우고 로그인 화면으로 간다. 토큰을 갱신한 뒤에도 거절되면
-  // 서버 세션이 남았을 수 있어 토큰을 두고 실패를 알린다.
+  // 로그아웃은 요청 중에 다른 탭으로 옮겨 이 화면이 사라져도 끝까지 가야 하므로 언마운트를 따지지 않는다.
   const leave = useRef(null);
   leave.current ??= singleFlight(async () => {
     setSigningOut(true);
     setSignOutFailed(false);
-    let result;
-    try {
-      result = await signOut();
-    } catch {
-      // 저장소를 지우지 못한 경우처럼 끝났는지 알 수 없으면 실패로 안내한다.
-      result = 'failed';
-    }
-    if (!mounted.current) return;
-    if (result === 'failed') {
+    await leaveAccount(navigate, () => {
       setSignOutFailed(true);
       setSigningOut(false);
-      return;
-    }
-    navigate(LOGIN_PATH, { replace: true });
+    });
   });
 
   function submit(event) {

@@ -73,7 +73,7 @@ export function TagSelector({ selections, onSelect }) {
   ));
 }
 
-function FittingForm({ draft, update, help, onHelp }) {
+function FittingForm({ draft, update, help, onHelp, helpFailed }) {
   const navigate = useNavigate();
   const shop = useRef(null);
   const [error, setError] = useState('');
@@ -103,6 +103,7 @@ function FittingForm({ draft, update, help, onHelp }) {
         <input type="checkbox" role="switch" checked={help}
           onChange={e => onHelp(e.target.checked)} />
       </label>
+      {helpFailed && <small role="alert">용어 설명 설정을 저장하지 못했어요. 이전 설정으로 되돌렸어요.</small>}
       {help && <p className="guide">A라인은 허리에서 아래로 자연스럽게 퍼지고, 머메이드는 무릎 아래부터 퍼져요. 오프숄더는 어깨선이 드러나고, 바스크는 허리가 V자로 내려와요.</p>}
       <TagSelector selections={draft.tags}
         onSelect={(group, value) => update({ tags: { ...draft.tags, [group]: value } })} />
@@ -228,7 +229,7 @@ function DraftEditor({ owner }) {
   const [draft, setDraft] = useState(() => heldDraft(owner?.key) ?? restoreDraft(owner?.key));
   const [saveFailed, setSaveFailed] = useState(false);
   // 08에서 바꾼 값은 서버 기본값으로 저장돼 마이페이지·취향 확인(03)과 같이 쓴다.
-  const [help, setHelp] = useTermsSetting();
+  const [help, setHelp, helpFailed] = useTermsSetting();
   useEffect(() => {
     try {
       if (!owner) return;
@@ -258,7 +259,7 @@ function DraftEditor({ owner }) {
         {!owner && <p role="alert">초안을 임시 저장하려면 다시 로그인해 주세요.</p>}
         {saveFailed && <p role="alert">임시 저장을 할 수 없어요. 새로고침하면 입력한 내용이 사라질 수 있어요.</p>}
         <Routes location={lockedRoute ?? location}>
-          <Route index element={<FittingForm draft={draft} update={update} help={help} onHelp={setHelp} />} />
+          <Route index element={<FittingForm draft={draft} update={update} help={help} onHelp={setHelp} helpFailed={helpFailed} />} />
           <Route path="review" element={<Review draft={draft} update={update} owner={owner} lockRoute={lockRoute} />} />
           <Route path="*" element={<Navigate to="/fittings/new" replace />} />
         </Routes>

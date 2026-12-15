@@ -31,14 +31,13 @@ export function invalidNickname(nickname) {
 }
 
 /**
- * 마이페이지 로그아웃. 'done'이면 로그인 화면으로 보내고, 'failed'면 토큰을 둔 채 실패를 알려
- * 다시 시도하게 한다. 서버에 알리지 못했을 때는 토큰을 지우고 'done'으로 본다.
- * 갱신 뒤에도 서버가 거절한 경우만 서버 세션이 남았을 수 있어 'failed'다.
+ * 마이페이지 로그아웃. 서버가 끝냈든, 알리지 못했든, 갱신 뒤에도 거절했든 브라우저의 토큰은 지우고
+ * 'done'으로 본다(#34). 갱신 중에 다른 계정으로 바뀌었으면 그 계정은 지우지 않는다.
+ * 거절한 경우는 서버 세션이 남았을 수 있지만 이 기기에서는 로그아웃된다.
  */
 export async function signOut(deps = {}) {
   const mark = currentSession(deps.getStorage);
   const result = await logout(deps);
-  if (result === 'rejected') return 'failed';
-  if (result === 'unreachable') clearSession(mark, deps.getStorage);
+  if (result !== true) clearSession(mark, deps.getStorage);
   return 'done';
 }

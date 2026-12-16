@@ -8,6 +8,7 @@ import { CALLBACK_PATH } from './auth/google.js';
 import LoginButton from './auth/LoginButton.jsx';
 import RequireLogin from './auth/RequireLogin.jsx';
 import FittingFlow from './fitting/FittingFlow.jsx';
+import MyPage from './member/MyPage.jsx';
 import WeddingHall, { EDIT_PATH as HALL_EDIT_PATH, NEXT_PATH as BASE_PATH } from './hall/WeddingHall.jsx';
 import TabBar from './nav/TabBar.jsx';
 import TasteConfirm, { NEXT_PATH as HALL_PATH } from './taste/TasteConfirm.jsx';
@@ -28,16 +29,6 @@ function Login() {
   );
 }
 
-// 하단 탭으로는 갈 수 있지만 본문이 아직 없는 화면.
-function ComingSoon({ title }) {
-  return (
-    <>
-      <h1>{title}</h1>
-      <p>준비 중이에요.</p>
-    </>
-  );
-}
-
 const withTabs = (current, screen) => <>{screen}<TabBar current={current} /></>;
 
 export default function App() {
@@ -54,7 +45,7 @@ export default function App() {
           <Route path="/home" element={withTabs('home', <Home />)} />
           <Route path="/fittings/:fittingId" element={withTabs('home', <RecordPage />)} />
           <Route path="/report" element={withTabs('report', <Report />)} />
-          <Route path="/my" element={withTabs('my', <ComingSoon title="마이" />)} />
+          <Route path="/my" element={withTabs('my', <MyPage />)} />
         </Route>
         <Route path="/fittings/new/*" element={<RequireLogin><FittingFlow /></RequireLogin>} />
         <Route path={CALLBACK_PATH} element={<GoogleCallback />} />

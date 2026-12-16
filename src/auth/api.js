@@ -117,7 +117,28 @@ export async function apiFetch(path, options = {}, { getStorage, fetch = globalT
 }
 
 /**
- * 서버 세션을 지우고 토큰을 버린다. 서버가 처리했는지 알 수 없으면 토큰을 두고 false를 돌려준다.
+ * 지금 로그인 세션을 가리키는 표식. 오래 걸리는 작업을 시작할 때 받아 두었다가
+ * `clearSession`에 넘기면, 그 사이 다른 로그인으로 바뀐 경우 새 세션을 지우지 않는다.
+ */
+export const currentSession = getStorage => lineageOf(readSession(getStorage));
+
+/** 표식의 세션이 아직 저장돼 있을 때만 토큰을 지운다. 지웠으면 true. */
+export function clearSession(mark, getStorage) {
+  if (!isSameSession(readSession(getStorage), mark)) return false;
+  endSession(getStorage);
+  return true;
+}
+
+/**
+ * 서버 세션을 지우고 토큰을 버린다. 결과는 세 가지다.
+ * - `true`: 로그아웃이 끝났다. 서버가 처리했거나 이미 끝난 세션(갱신 거절로 정리된 경우)이어서
+ *   토큰을 지웠다. 응답을 기다리는 동안 다른 로그인으로 바뀌어 지울 것이 없는 경우도 `true`다.
+ * - `'rejected'`: 토큰을 갱신한 뒤에도 서버가 401로 거절했다. 서버가 세션을 지웠는지 알 수 없어
+ *   `logout()`은 새 토큰을 지우지 않는다. 마이페이지의 `signOut()`은 이 경우에도 `clearSession`으로
+ *   같은 로그인의 토큰을 지우고 로그인 화면으로 보낸다(#34: 요청이 실패해도 토큰은 지운다).
+ *   서버 세션은 남았을 수 있다.
+ * - `'unreachable'`: 서버에 알리지 못했다(연결 오류, 갱신 중 오류, 서버 오류). `logout()`은 토큰을
+ *   지우지 않는다. `signOut()`이 `clearSession`으로 지운다.
  * 로그아웃을 시작한 로그인과 같은 로그인일 때만 토큰을 지우므로, 응답을 기다리는 동안
  * 새로 로그인한 세션은 그대로 남는다.
  */
@@ -129,7 +150,7 @@ export async function logout(deps = {}) {
   try {
     response = await apiFetch('/auth/logout', { method: 'POST' }, deps);
   } catch {
-    return false;
+    return 'unreachable';
   }
   const current = readSession(deps.getStorage);
   const same = isSameSession(current, origin);
@@ -137,11 +158,11 @@ export async function logout(deps = {}) {
     if (same) endSession(deps.getStorage);
     return true;
   }
-  if (response.status !== 401) return false;
+  if (response.status !== 401) return 'unreachable';
   // 갱신이 거절돼 세션이 정리됐거나 다른 로그인으로 바뀌었으면 이 로그아웃이 지울 것이 없다.
   if (!same) return true;
   // 같은 세션이 남아 있는데 토큰이 갱신된 뒤에도 거절됐으면 서버가 세션을 지웠는지 알 수 없다.
-  if (current?.accessToken !== used) return false;
+  if (current?.accessToken !== used) return 'rejected';
   endSession(deps.getStorage);
   return true;
 }

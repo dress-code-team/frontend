@@ -1,0 +1,21 @@
+/* 11 마이페이지. 스위치와 오류 안내, 입력 버튼은 taste.css를 함께 쓴다. */
+.taste.my { box-sizing: border-box; min-height: calc(100dvh - var(--tabbar-space)); }
+.taste.my .profile { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 16px; background: #fdf0f4; }
+.taste.my .profile > span { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: white; }
+.taste.my .profile svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.taste.my .profile strong { min-width: 0; font-size: 17px; overflow-wrap: anywhere; }
+.taste.my .profile p { margin: 0; }
+.taste.my h2 { margin: 24px 0 0; color: #856670; font-size: 13px; }
+.taste.my .row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 56px; padding: 12px 0;
+  border: 0; border-bottom: 1px solid #f6dee6; background: none; color: inherit; font: inherit; font-weight: 700;
+  text-align: left; text-decoration: none; cursor: pointer;
+}
+.taste.my :is(a, button).row::after { content: '›'; margin-left: auto; color: #856670; font-size: 22px; font-weight: 400; }
+.taste.my small { display: block; color: #856670; font-size: 13px; font-weight: 400; }
+.taste.my [role=switch] { flex: none; }
+.taste.my form { padding: 12px 0; }
+.taste.my input[type=text] {
+  width: 100%; margin-top: 7px; border: 1px solid #deced4; border-radius: 12px; padding: 12px;
+  font: inherit; font-size: 16px; color: inherit;
+}

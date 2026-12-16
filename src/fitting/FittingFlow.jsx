@@ -7,7 +7,7 @@ import TabBar from '../nav/TabBar.jsx';
 import { useTermsSetting } from '../taste/useTermsSetting.js';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 import './fitting.css';
-import { heldDraft, holdDraft, releaseDraft } from './draft.js';
+import { draftKey, heldDraft, holdDraft, releaseDraft, sessionDraftKey } from './draft.js';
 import { createFitting, reviewFields, reviewLimit, TagLookupError, validRating } from './review.js';
 
 const shopLimit = 100;
@@ -29,10 +29,10 @@ function draftOwner() {
     const session = JSON.parse(window.sessionStorage.getItem(TOKEN_KEY));
     if (!session?.accessToken) return null;
     if (Number.isSafeInteger(session.userId) && session.userId > 0) {
-      return { key: `fitting-draft-v2:${session.userId}` };
+      return { key: draftKey(session.userId) };
     }
     const id = session.draftSessionId || fallbackSessionId();
-    return { key: `fitting-draft-v2:session:${id}`, id };
+    return { key: sessionDraftKey(id), id };
   } catch {
     return null;
   }

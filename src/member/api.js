@@ -1,5 +1,7 @@
-import { clearSession, currentSession, logout } from '../auth/api.js';
+import { apiFetch, clearSession, currentSession, logout } from '../auth/api.js';
 import { ApiError, request } from '../taste/api.js';
+import { clearTermsEnabled } from '../taste/terms.js';
+import { clearMemberDrafts, readDraftOwner } from './cleanup.js';
 
 export const NICKNAME_LIMIT = 20;
 
@@ -40,4 +42,45 @@ export async function signOut(deps = {}) {
   const result = await logout(deps);
   if (result !== true) clearSession(mark, deps.getStorage);
   return 'done';
+}
+
+async function sendWithdraw(mark, { getStorage, getLocalStorage, fetch }) {
+  const owner = readDraftOwner(getStorage);
+  let response;
+  try {
+    response = await apiFetch('/me', { method: 'DELETE' }, { getStorage, fetch });
+  } catch {
+    return 'failed';
+  }
+  // 만료인지 이미 탈퇴했는지 알 수 없으므로 토큰만 지운다. 초안과 설정은 다시 로그인하면 이어 쓴다.
+  if (response.status === 401) {
+    clearSession(mark, getStorage);
+    return 'login';
+  }
+  if (response.status !== 200) return 'failed';
+  // 계정은 이미 삭제됐으므로, 브라우저를 정리하지 못해도 성공이다.
+  clearMemberDrafts(owner, getStorage);
+  try {
+    // 그사이 다른 계정으로 로그인했으면 그 계정의 토큰과 설정은 남긴다.
+    if (clearSession(mark, getStorage) || currentSession(getStorage) === null) clearTermsEnabled(getLocalStorage);
+  } catch {
+    // 남은 토큰은 서버가 받지 않는다.
+  }
+  return 'done';
+}
+
+let withdrawing = null;
+
+/**
+ * 회원 탈퇴. 'done'(삭제됨), 'login'(401이라 다시 로그인해야 함), 'failed'(세션 유지) 중 하나다.
+ * 같은 로그인에서 응답이 오기 전에 다시 부르면 화면을 새로 열었더라도 요청을 더 보내지 않고 결과를 같이 받는다.
+ */
+export function withdraw(deps = {}) {
+  const mark = currentSession(deps.getStorage);
+  if (!withdrawing || withdrawing.mark !== mark) {
+    const current = { mark };
+    current.done = sendWithdraw(mark, deps).finally(() => { if (withdrawing === current) withdrawing = null; });
+    withdrawing = current;
+  }
+  return withdrawing.done;
 }

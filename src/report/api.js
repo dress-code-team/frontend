@@ -36,11 +36,13 @@ export function watchReport(id, signal, deps, options) {
   });
 }
 
+export const reportKeyFor = userId => 'taste-report:' + userId;
+
 // 저장·수정 후 페이지를 옮겨도 같은 탭에서 분석을 이어 본다. 평가나 리포트 본문은 저장하지 않는다.
 export function reportKey() {
   try {
     const session = JSON.parse(window.sessionStorage.getItem(TOKEN_KEY));
-    if (session?.accessToken && positive(session.userId)) return 'taste-report:' + session.userId;
+    if (session?.accessToken && positive(session.userId)) return reportKeyFor(session.userId);
   } catch { /* 저장소를 사용할 수 없으면 현재 화면에서만 조회한다. */ }
   return null;
 }

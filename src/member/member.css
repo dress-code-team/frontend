@@ -19,3 +19,15 @@
   width: 100%; margin-top: 7px; border: 1px solid #deced4; border-radius: 12px; padding: 12px;
   font: inherit; font-size: 16px; color: inherit;
 }
+
+/* 12 회원 탈퇴. 버튼은 화면 아래에 둔다. */
+.taste.withdraw { display: flex; flex-direction: column; }
+.taste.withdraw h1 { margin: 8px 0 2px; font-size: 24px; font-weight: 800; letter-spacing: normal; }
+.taste.withdraw h1 + p { margin: 0 0 16px; }
+.taste.withdraw ul { margin: 0 0 20px; padding: 14px 14px 14px 30px; border: 1px solid #eddee4; border-radius: 16px; color: #634751; font-size: 14px; }
+.taste.withdraw li + li { margin-top: 10px; }
+.taste.withdraw form { flex: 1; display: flex; flex-direction: column; }
+.taste.withdraw label { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 700; cursor: pointer; }
+.taste.withdraw input { width: 20px; height: 20px; margin: 0; accent-color: #d02f68; }
+.taste.withdraw .bottom { margin-top: auto; padding-top: 24px; }
+.taste.withdraw .cancel { width: 100%; min-height: 48px; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }

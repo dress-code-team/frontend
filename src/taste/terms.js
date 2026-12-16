@@ -59,25 +59,38 @@ export function termsSaver(save, { onSaved, onFailed } = {}) {
  * 08처럼 화면에 보여 주는 용어 설명 설정. 서버에 저장된 마지막 값(confirmed)을 기억해 두었다가,
  * 마지막 저장이 실패하고 더 새로운 입력이 없으면 그 값으로 되돌리고 onFailed로 알린다.
  * onValue(값)은 화면과 브라우저에 남긴 값을 함께 바꾸는 함수다.
+ *
+ * 회원 정보 조회(loaded)는 언제나 첫 저장보다 먼저 보낸 요청이라, 저장이 한 번이라도 성공한 뒤에 오면
+ * 저장 전의 서버 값이다. 그 값은 쓰지 않는다. 저장 전이거나 저장이 모두 실패했다면 서버 값 그대로라
+ * 복원 기준(confirmed)이 되고, 처리 중인 입력이 없으면 화면도 그 값으로 맞춘다.
  */
 export function termsSync({ initial, save, onValue, onFailed }) {
   let confirmed = initial;
-  let changed = false;
+  // 마지막으로 입력한 값. 아직 저장 결과가 나오지 않았으면 unsettled다.
+  let latest;
+  let unsettled = false;
+  let saved = false;
   const saver = termsSaver(save, {
-    onSaved: enabled => { confirmed = enabled; },
+    onSaved: enabled => {
+      confirmed = enabled;
+      saved = true;
+      if (enabled === latest) unsettled = false;
+    },
     onFailed: () => {
+      unsettled = false;
       onValue(confirmed);
       onFailed();
     },
   });
   return {
-    // 회원 정보에서 읽은 값은 서버 값이라 기준으로 삼는다. 읽는 동안 사용자가 바꿨다면 그 값이 더 새롭다.
     loaded(enabled) {
+      if (saved) return;
       confirmed = enabled;
-      if (!changed) onValue(enabled);
+      if (!unsettled) onValue(enabled);
     },
     change(enabled) {
-      changed = true;
+      latest = enabled;
+      unsettled = true;
       onValue(enabled);
       return saver(enabled);
     },

@@ -7,6 +7,7 @@ import { signOut } from '../src/member/api.js';
 let server;
 let leaveAccount;
 let LOGIN_PATH;
+let adoptServerHelp;
 
 before(async () => {
   server = await createServer({
@@ -14,7 +15,7 @@ before(async () => {
     server: { middlewareMode: true, hmr: false },
     appType: 'custom',
   });
-  ({ leaveAccount, LOGIN_PATH } = await server.ssrLoadModule('/src/member/MyPage.jsx'));
+  ({ leaveAccount, LOGIN_PATH, adoptServerHelp } = await server.ssrLoadModule('/src/member/MyPage.jsx'));
 });
 
 after(async () => { await server?.close(); });
@@ -52,4 +53,17 @@ test('거절돼도 토큰을 지우고 이동하고, 끝났는지 알 수 없을
   }), false);
   assert.deepEqual(moves, [LOGIN_PATH]);
   assert.deepEqual(failures, [true]);
+});
+
+test('늦게 온 회원 정보 응답은 사용자가 바꿨거나 저장 중인 용어 설명 값을 덮어쓰지 않는다', () => {
+  const applied = [];
+  const apply = enabled => applied.push(enabled);
+
+  // 바꾼 적이 없으면 서버 값을 화면과 브라우저에 반영한다.
+  assert.equal(adoptServerHelp(false, true, apply), true);
+  assert.deepEqual(applied, [true]);
+
+  // 요청한 뒤 사용자가 바꿨거나 저장 중이면(바꾸면 곧 저장하므로 같은 표시를 쓴다) 반영하지 않는다.
+  assert.equal(adoptServerHelp(true, false, apply), false);
+  assert.deepEqual(applied, [true]);
 });

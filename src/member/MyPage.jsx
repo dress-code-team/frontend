@@ -34,6 +34,16 @@ export async function leaveAccount(navigate, onFailed, run = signOut) {
   return true;
 }
 
+/**
+ * 회원 정보를 읽은 값이 용어 설명 설정을 정한다. 다만 요청한 뒤 사용자가 값을 바꿨거나(바꾸면 곧 저장한다)
+ * 저장 중이라면 그 값이 더 새로우므로 늦게 온 응답으로 덮어쓰지 않는다. 반영했으면 true.
+ */
+export function adoptServerHelp(touched, enabled, apply) {
+  if (touched) return false;
+  apply(enabled);
+  return true;
+}
+
 // context/design/screens/11-my.png 배치.
 export default function MyPage() {
   const navigate = useNavigate();
@@ -48,6 +58,8 @@ export default function MyPage() {
   const [helpError, setHelpError] = useState(null);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutFailed, setSignOutFailed] = useState(false);
+  // 사용자가 용어 설명 스위치를 한 번이라도 바꿨는지. 스위치는 회원 정보를 읽기 전에는 잠겨 있어 평소에는 false다.
+  const helpTouched = useRef(false);
 
   useEffect(() => {
     let ignored = false;
@@ -55,8 +67,10 @@ export default function MyPage() {
       me => {
         if (ignored) return;
         setNickname(me.nickname);
-        setHelp(me.terminologyEnabled);
-        writeTermsEnabled(me.terminologyEnabled);
+        adoptServerHelp(helpTouched.current, me.terminologyEnabled, enabled => {
+          setHelp(enabled);
+          writeTermsEnabled(enabled);
+        });
         setLoad(previous => ({ ...previous, ready: true, error: null }));
       },
       error => { if (!ignored) setLoad(previous => ({ ...previous, error })); },
@@ -106,6 +120,7 @@ export default function MyPage() {
 
   // 저장하는 동안 토글을 잠가 요청이 겹치지 않게 하고, 실패하면 이전 값으로 되돌린다.
   async function toggleHelp(enabled) {
+    helpTouched.current = true;
     setHelp(enabled);
     setSavingHelp(true);
     setHelpError(null);

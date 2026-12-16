@@ -56,6 +56,7 @@ main:has(.taste) { max-width: 390px; margin: auto; padding: 0; background: white
 .taste [role=switch]::after { display: block; content: ''; background: white; width: 20px; height: 20px; border-radius: 50%; }
 .taste [role=switch]:checked { background: #d02f68; }
 .taste [role=switch]:checked::after { transform: translateX(18px); }
+.taste.confirm .terms + small { display: block; margin-bottom: 16px; color: #725962; }
 .taste .guide { margin-bottom: 20px; padding: 12px; border: 1px solid #eddee4; border-radius: 12px; font-size: 14px; }
 .taste .guide p { margin: 0; }
 .taste .guide p + p { margin-top: 6px; }

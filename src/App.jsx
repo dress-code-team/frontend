@@ -1,5 +1,7 @@
 import { Link, Outlet, Route, Routes } from 'react-router';
-import Home, { RecordPage } from './home/Home.jsx';
+import Home from './home/Home.jsx';
+import Report from './report/Report.jsx';
+import RecordPage from './fitting/RecordPage.jsx';
 import BaseDesign from './taste/BaseDesign.jsx';
 import GoogleCallback from './auth/GoogleCallback.jsx';
 import { CALLBACK_PATH } from './auth/google.js';
@@ -51,7 +53,7 @@ export default function App() {
         <Route element={<RequireLogin><Outlet /></RequireLogin>}>
           <Route path="/home" element={withTabs('home', <Home />)} />
           <Route path="/fittings/:fittingId" element={withTabs('home', <RecordPage />)} />
-          <Route path="/report" element={withTabs('report', <ComingSoon title="취향 분석" />)} />
+          <Route path="/report" element={withTabs('report', <Report />)} />
           <Route path="/my" element={withTabs('my', <ComingSoon title="마이" />)} />
         </Route>
         <Route path="/fittings/new/*" element={<RequireLogin><FittingFlow /></RequireLogin>} />

@@ -54,6 +54,28 @@ test('순위 카드와 빈 목록, 재시도, 로그인 만료를 구분한다',
   assert.match(list({ error: { status: 401 } }), /로그인 화면으로/);
 });
 
+test('상세는 여섯 분류의 비교 결과와 일치율을 표시하고 비교 불가와 실제 0%를 구분한다', async () => {
+  const { RecordDetail } = await server.ssrLoadModule('/src/fitting/RecordPage.jsx');
+  for (const [matchPercent, matchedCount] of [[83, 5], [100, 6], [50, 3], [0, 0], [null, 0]]) {
+    const data = {
+      sequenceNo: 2, shopName: '샵', rating: 4, matchPercent, matchedCount,
+      comparedCount: matchPercent === null ? 0 : 6, freeText: '긴 소매', likedText: '진주', dislikedText: '무게',
+      photos: [{ mediaId: 1, url: '/files/fittings/1' }, { mediaId: 2, url: '/files/fittings/2' }],
+      comparisons: Array.from({ length: 6 }, (_, i) => ({
+        categoryCode: String(i), categoryLabel: '분류' + i, tagLabel: '선택' + i,
+        result: matchPercent === null ? 'SKIPPED' : i < matchedCount ? 'MATCH' : 'DIFF',
+      })),
+    };
+    const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(RecordDetail, { data })));
+    assert.equal((html.match(/<dt>/g) ?? []).length, 6);
+    assert.equal((html.match(/>일치</g) ?? []).length, matchedCount);
+    assert.equal((html.match(/>다름</g) ?? []).length, data.comparedCount - matchedCount);
+    assert.equal((html.match(/>비교 제외</g) ?? []).length, 6 - data.comparedCount);
+    assert.ok(html.includes(matchPercent === null ? '비교 불가' : '>' + matchPercent + '%'));
+    assert.match(html, /긴 소매.*진주.*무게.*첨부 사진/);
+  }
+});
+
 test('알 수 없는 경로에서 홈으로 복귀할 수 있다', () => {
   assert.match(render('/missing'), /href="\/"/);
 });
@@ -75,6 +97,28 @@ function withTokens(value, run, draft = null, key = 'fitting-draft-v2:1') {
     delete globalThis.window;
   }
 }
+
+test('평가에 촬영 안내와 사진을 표시하고 생성 진행 중에는 이미지 없이 계속하거나 기다린다', () => {
+  const draft = { shopName: '샵', freeText: '진주', help: false, photoMediaIds: [1, 2],
+    reference: { inputDesignId: 3, requestKey: 'pending' } };
+  withTokens(JSON.stringify({ accessToken: 'a', userId: 1 }), () => {
+    const html = render('/fittings/new/review');
+    assert.match(html, /촬영이 허용된 샵.*나만 볼 수 있어요/);
+    assert.match(html, /사진 2 빼기/);
+    assert.match(html, /이미지 없이 계속/);
+    assert.match(html, /type="submit" disabled/);
+    assert.doesNotMatch(html, /src=".*files\/fittings/);
+  }, JSON.stringify(draft));
+});
+
+test('상세 첨부 주소는 인증 조회 전이나 잘못된 경로일 때 이미지 원본에 직접 노출하지 않는다', async () => {
+  const { Thumbnail } = await server.ssrLoadModule('/src/home/Home.jsx');
+  for (const photoUrl of ['https://example.org/files/fittings/19', '/files/fittings/19', 'https://example.org/other']) {
+    const html = renderToStaticMarkup(createElement(Thumbnail, { photoUrl, alt: '피팅 사진 1' }));
+    assert.match(html, photoUrl.endsWith('/other') ? /불러오지 못했어요/ : /불러오는 중/);
+    assert.doesNotMatch(html, /<img|example.org|files\/fittings/);
+  }
+});
 
 test('구버전 로그인은 동일 세션의 초안만 복원한다', () => {
   const draft = JSON.stringify({ shopName: '이전 샵', tags: {}, freeText: '', help: true });
@@ -211,11 +255,32 @@ test('하단 탭 네 개를 보여주고 현재 탭만 표시한다', () => {
   }, JSON.stringify({ shopName: '테스트샵', tags: {}, freeText: '', help: true }));
 });
 
-test('아직 없는 화면은 준비 중으로 안내한다', () => {
+test('취향 탭은 리포트를 열고 마이 탭은 준비 중으로 안내한다', () => {
   withTokens(JSON.stringify({ accessToken: 'a' }), () => {
-    assert.match(render('/report'), /<h1>취향 분석<\/h1><p>준비 중이에요/);
+    assert.match(render('/report'), /내 취향 리포트/);
     assert.match(render('/my'), /<h1>마이<\/h1><p>준비 중이에요/);
   });
+});
+
+test('리포트는 0벌에서 과거 결과를 숨기고 1벌부터 분석할 수 있다', async () => {
+  const { ReportView } = await server.ssrLoadModule('/src/report/Report.jsx');
+  const report = { reportId: 1, recordCount: 1, result: {
+    likedTags: ['레이스'], dislikedTags: ['비즈'], translations: [{ original: '가벼워요', term: '경량' }],
+    requestSentence: '가벼운 드레스를 보여 주세요.',
+  } };
+  const view = (count, data, job = {}) => renderToStaticMarkup(createElement(MemoryRouter, null,
+    createElement(ReportView, { rankings: { data: Array(count) }, latest: { data }, job })));
+  const empty = view(0, report);
+  assert.match(empty, /첫 드레스 기록하기/);
+  assert.doesNotMatch(empty, /복사하기|분석하기/);
+  assert.match(view(1, null), /아직 기록이 적어요.*아직 완료된 분석이 없어요.*취향 분석하기/);
+  assert.doesNotMatch(view(3, null), /아직 기록이 적어요/);
+  const pending = view(2, report, { busy: true });
+  assert.match(pending, /이전에 완료한 결과.*레이스.*비즈.*가벼워요.*경량.*가벼운 드레스를 보여 주세요.*복사하기/);
+  assert.doesNotMatch(pending, /다시 분석하기/);
+  assert.match(view(2, report, { error: { message: '분석 실패' } }), /분석 실패.*다시 시도.*복사하기/);
+  assert.match(view(2, report, { error: { status: 409, message: '분석 중' } }), /최신 결과 확인.*복사하기/);
+  assert.match(view(2, report, { id: 2, error: { status: 500 } }), /분석 상태 다시 확인/);
 });
 
 test('로그인 전 화면과 취향 탐색에는 하단 탭이 없다', () => {
@@ -269,4 +334,21 @@ test('임시 저장에 실패한 초안은 저장소의 이전 값보다 먼저 
   withTokens(JSON.stringify({ accessToken: 'a', userId: 1 }), () => {
     assert.match(render('/fittings/new'), /value="이전 입력"/);
   }, stale);
+});
+
+test('식별자를 저장하지 못한 구버전 로그인도 로그인한 동안 같은 초안을 찾고, 로그아웃하면 버린다', async () => {
+  const { fallbackSessionId, logout } = await server.ssrLoadModule('/src/auth/api.js');
+  const { holdDraft, releaseDraft } = await server.ssrLoadModule('/src/fitting/draft.js');
+  const key = 'fitting-draft-v2:session:' + fallbackSessionId();
+  holdDraft(key, { shopName: '구버전 입력', tags: {}, freeText: '', help: false, rating: 0, likedText: '', dislikedText: '' });
+  const session = JSON.stringify({ accessToken: 'a' });
+  try {
+    for (const path of ['/fittings/new', '/fittings/new']) {
+      withTokens(session, () => assert.match(render(path), /value="구버전 입력"/));
+    }
+    await logout({ getStorage: () => ({ removeItem() {}, getItem: () => session }), fetch: async () => Response.json({ success: true }) });
+    withTokens(session, () => assert.doesNotMatch(render('/fittings/new'), /구버전 입력/));
+  } finally {
+    releaseDraft(key);
+  }
 });

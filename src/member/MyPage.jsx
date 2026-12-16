@@ -13,6 +13,7 @@ import './member.css';
 const PROFILE_ICON = TABS.find(tab => tab.id === 'my').icon;
 // 로그아웃하면 이동하는 첫(로그인) 화면.
 export const LOGIN_PATH = '/';
+export const WITHDRAW_PATH = '/my/withdraw';
 
 /**
  * 로그아웃을 끝내고 로그인 화면으로 보낸다. 서버가 거절해도 토큰은 지우므로(signOut) 'done'이면
@@ -173,6 +174,7 @@ export default function MyPage() {
       <button type="button" className="row" onClick={() => leave.current()} disabled={signingOut}>
         로그아웃
       </button>
+      <Link className="row" to={WITHDRAW_PATH}>회원 탈퇴</Link>
       {signingOut && <p role="status">로그아웃하는 중이에요.</p>}
       {signOutFailed && (
         <div className="problem" role="alert"><p>로그아웃하지 못했어요. 다시 시도해 주세요.</p></div>

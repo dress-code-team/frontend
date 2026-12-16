@@ -24,6 +24,15 @@ export function writeTermsEnabled(enabled, getStorage = browserStorage) {
   }
 }
 
+/** 브라우저에 남긴 값을 지운다(회원 탈퇴). */
+export function clearTermsEnabled(getStorage = browserStorage) {
+  try {
+    getStorage().removeItem(TERMS_KEY);
+  } catch {
+    // 지우지 못해도 다음 로그인에서 회원 정보의 값이 덮어쓴다.
+  }
+}
+
 /**
  * 토글을 바꿀 때마다 부르는 저장 함수를 만든다. 한 번에 하나씩 보내고, 보내는 동안 값이 또 바뀌면
  * 끝난 뒤 마지막 값만 다시 보낸다. 그래서 빠르게 여러 번 눌러도 마지막 값이 저장된다.

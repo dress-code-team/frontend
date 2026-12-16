@@ -16,11 +16,12 @@ export function readEntry(state) {
 
 const PENDING_KEY = 'base-pending';
 const sessionStore = () => window.sessionStorage;
+export const pendingBaseKey = userId => `${PENDING_KEY}:${userId}`;
 
 // 로그인한 사용자별로 따로 둔다. 같은 탭에서 다른 계정으로 들어와도 남의 요청을 이어 보지 않는다.
 function pendingKey(storage) {
   const userId = JSON.parse(storage.getItem(TOKEN_KEY))?.userId;
-  return Number.isSafeInteger(userId) ? `${PENDING_KEY}:${userId}` : null;
+  return Number.isSafeInteger(userId) ? pendingBaseKey(userId) : null;
 }
 
 /**

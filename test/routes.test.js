@@ -299,7 +299,7 @@ test('마이페이지는 내 정보를 읽기 전에도 메뉴를 보여 주고,
     assert.match(my, /href="\/taste"/);
     assert.match(my, /href="\/my\/hall"/);
     assert.match(my, /<h2>계정<\/h2><button[^>]*>로그아웃<\/button>/);
-    assert.doesNotMatch(my, /회원 탈퇴/);
+    assert.match(my, /<a[^>]*href="\/my\/withdraw"[^>]*>회원 탈퇴<\/a>/);
   });
 });
 
@@ -392,4 +392,17 @@ test('식별자를 저장하지 못한 구버전 로그인도 로그인한 동�
   } finally {
     releaseDraft(key);
   }
+});
+
+test('회원 탈퇴 화면은 탭바 없이 확인 전 버튼을 잠그고, 로그인하지 않으면 보여 주지 않는다', () => {
+  withTokens(JSON.stringify({ accessToken: 'a' }), () => {
+    const screen = render('/my/withdraw');
+    assert.match(screen, /정말 탈퇴하시겠어요/);
+    assert.match(screen, /<button type="submit" disabled="">탈퇴하기<\/button>/);
+    assert.doesNotMatch(screen, /class="tabbar"/);
+  });
+  withTokens(null, () => assert.doesNotMatch(render('/my/withdraw'), /정말 탈퇴하시겠어요/));
+  const login = render({ pathname: '/', state: { relogin: true } });
+  assert.match(login, /다시 로그인해 주세요/);
+  assert.doesNotMatch(render('/'), /다시 로그인해 주세요/);
 });

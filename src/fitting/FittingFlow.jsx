@@ -4,6 +4,8 @@ import FittingTerms from './FittingTerms.jsx';
 import { requestReport, restoreAttachments } from './attachments.js';
 import { apiFetch, fallbackSessionId } from '../auth/api.js';
 import { TOKEN_KEY } from '../auth/google.js';
+import NameInput from '../names/NameInput.jsx';
+import { SHOPS } from '../names/names.js';
 import TabBar from '../nav/TabBar.jsx';
 import { useTermsSetting } from '../taste/useTermsSetting.js';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
@@ -99,9 +101,9 @@ function FittingForm({ draft, update, help, onHelp, helpFailed }) {
       <h1>입어본 드레스를 기록해요</h1>
       <p>기억이 안 나면 모르겠음을 골라도 돼요</p>
       <label htmlFor="shop">샵 이름</label>
-      <input id="shop" ref={shop} type="text" placeholder="방문한 샵 이름"
+      <NameInput id="shop" ref={shop} names={SHOPS} placeholder="방문한 샵 이름"
         value={draft.shopName} aria-invalid={!!error} aria-describedby="shop-help"
-        onChange={e => { update({ shopName: e.target.value }); setError(''); }} />
+        onChange={shopName => { update({ shopName }); setError(''); }} />
       <small id="shop-help" role={error ? 'alert' : undefined}>{error || '이름만 적으면 돼요'}</small>
       <label className="terms">용어 설명 보기
         <input type="checkbox" role="switch" checked={help}

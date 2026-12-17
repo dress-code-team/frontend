@@ -41,8 +41,10 @@ test('서버가 횟수를 알려 주지 않으면 횟수 없이 다시 할 수 �
   assert.doesNotMatch(html, /번 더 수정/);
 });
 
-test('비워 두거나 글이 그대로면 같은 입력을 쓰고, 새 글이면 저장한다', () => {
-  assert.equal(needsNewInput(design, ''), false);
+test('보이는 글이 그대로면 같은 입력을 쓰고, 고치거나 지우면 새 입력을 저장한다', () => {
   assert.equal(needsNewInput(design, '진주 단추'), false);
   assert.equal(needsNewInput(design, '소매를 길게'), true);
+  assert.equal(needsNewInput(design, ''), true);
+  assert.equal(needsNewInput({ ...design, freeText: '' }, ''), false);
+  assert.equal(needsNewInput({ ...design, freeText: ' 진주 단추 ' }, '진주 단추'), false);
 });

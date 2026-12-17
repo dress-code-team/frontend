@@ -19,7 +19,7 @@ export function RemakeStep({ titleId, titleRef, text, onText, remaining, saving,
         <button type="button" className="back" aria-label="이전 선택으로" disabled={saving} onClick={onBack}>‹</button>
         <h2 id={titleId} ref={titleRef} tabIndex={-1}>바꾸고 싶은 점이 있나요?</h2>
       </div>
-      <FreeText label="바꾸고 싶은 점 (선택)" hint="비워 두면 같은 취향으로 만들어요. 다른 부분도 조금 달라질 수 있어요"
+      <FreeText label="바꾸고 싶은 점 (선택)" hint="비워 두면 요청 없이 같은 취향으로 만들어요. 다른 부분도 조금 달라질 수 있어요"
         placeholder="예) 소매를 더 길고 풍성하게 해 주세요" value={text} disabled={saving} onChange={onText} />
       {error && <Problem error={error}>{saveFailureMessage(error)}</Problem>}
       {saving && <p role="status">저장하는 중이에요.</p>}
@@ -34,13 +34,14 @@ export function RemakeStep({ titleId, titleRef, text, onText, remaining, saving,
  * 뒤로 가기는 부모가 history를 보고 이 시트를 뺀다. 단계는 history를 늘리지 않고 안에서 바꾼다.
  * remaining을 모르면 횟수는 적지 않는다.
  */
-export default function RedoSheet({ remaining, saving, error, onRemake, onExplore, onClose }) {
+export default function RedoSheet({ initialText, remaining, saving, error, onRemake, onExplore, onClose }) {
   const dialog = useRef(null);
   const heading = useRef(null);
   const firstChoice = useRef(null);
   const pressedOutside = useRef(false);
   const [step, setStep] = useState('choose');
-  const [text, setText] = useState('');
+  // 지금 시안에 쓴 글로 시작한다. 보이는 글이 곧 생성에 쓰는 글이다.
+  const [text, setText] = useState(initialText);
   const previousStep = useRef(step);
   const title = useId();
 

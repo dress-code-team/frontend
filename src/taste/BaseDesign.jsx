@@ -217,8 +217,8 @@ function Finished({ design, onAgain, sheet }) {
   );
 }
 
-/** 적은 글이 있고 지금 시안의 글과 다를 때만 새 입력을 저장한다. 그 밖에는 같은 입력으로 다시 만든다. */
-export const needsNewInput = (design, text) => text !== '' && text !== design.freeText;
+/** 보이는 글이 지금 시안의 글과 다르면(지운 것도 포함) 새 입력을 저장한다. 같으면 같은 입력으로 다시 만든다. */
+export const needsNewInput = (design, text) => text !== design.freeText.trim();
 
 /** 남은 횟수와 다시 하기. 고른 태그는 그대로 두고 시트에서 적은 글만 바꾼다. remaining을 모르면 횟수는 적지 않는다. */
 export function Again({ design, onAgain, sheet }) {
@@ -266,7 +266,7 @@ export function Again({ design, onAgain, sheet }) {
         <button type="button" disabled={saving} aria-haspopup="dialog" onClick={sheet?.show}>다시 하기</button>
       </div>
       {sheet?.open && (
-        <RedoSheet remaining={design.remaining} saving={saving} error={error} onClose={() => sheet.close()}
+        <RedoSheet initialText={design.freeText} remaining={design.remaining} saving={saving} error={error} onClose={() => sheet.close()}
           onExplore={sheet.explore} onRemake={text => remake.current(text, sheet.close)} />
       )}
     </div>

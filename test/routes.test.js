@@ -319,6 +319,8 @@ test('리포트는 0벌에서 과거 결과를 숨기고 1벌부터 분석할 �
   const pending = view(2, report, { busy: true });
   assert.match(pending, /이전에 완료한 결과.*레이스.*비즈.*가벼워요.*경량.*가벼운 드레스를 보여 주세요.*복사하기/);
   assert.doesNotMatch(pending, /다시 분석하기/);
+  assert.match(pending, /<p role="status">남긴 기록을 살펴보고 있어요<\/p><small aria-hidden="true">기다린 시간 0초/);
+  assert.doesNotMatch(view(1, null, { busy: true }), /이전에 완료한 결과/);
   assert.match(view(2, report, { error: { message: '분석 실패' } }), /분석 실패.*다시 시도.*복사하기/);
   assert.match(view(2, report, { error: { status: 409, message: '분석 중' } }), /최신 결과 확인.*복사하기/);
   assert.match(view(2, report, { id: 2, error: { status: 500 } }), /분석 상태 다시 확인/);

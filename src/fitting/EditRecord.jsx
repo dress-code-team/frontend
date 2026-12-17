@@ -1,6 +1,8 @@
 import { useCallback, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { ReviewFields, TagSelector } from './FittingFlow.jsx';
+import NameInput from '../names/NameInput.jsx';
+import { SHOPS } from '../names/names.js';
 import { requestReport } from './attachments.js';
 import { editableRecord, recordChanges, updateRecord } from './record.js';
 import { TagLookupError } from './review.js';
@@ -63,8 +65,8 @@ export default function EditRecord({ record, onCancel, onSaved, request, isOwner
         </header>
         <fieldset disabled={saving || !!busy}>
           <label htmlFor="shop">샵 이름</label>
-          <input id="shop" name="shop" type="text" value={draft.shopName}
-            onChange={event => update({ shopName: event.target.value })} />
+          <NameInput id="shop" name="shop" names={SHOPS} value={draft.shopName}
+            onChange={shopName => update({ shopName })} />
           <TagSelector selections={draft.tags}
             onSelect={(group, value) => update({ tags: { ...draft.tags, [group]: value } })} />
           <label htmlFor="extra">기타 (직접 입력)</label>

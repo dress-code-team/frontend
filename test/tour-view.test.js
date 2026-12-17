@@ -27,6 +27,7 @@ function draw(props) {
     useState: initial => [initial, () => {}],
     useRef: initial => ({ current: initial }),
     useId: () => 'id',
+    useCallback: callback => callback,
     useEffect: () => {},
     useLayoutEffect: effect => { layoutEffects.push(effect); },
   };
@@ -65,4 +66,23 @@ test('가이드가 내려가면 dialog를 닫은 뒤 포커스를 홈 제목으�
   assert.deepEqual(calls, ['open', 'next']);
   cleanup();
   assert.deepEqual(calls, ['open', 'next', 'close', 'title']);
+});
+
+test('close 이벤트가 두 번 오거나 건너뛰기 뒤에 와도 onDone은 한 번만 불린다', () => {
+  let done = 0;
+  const { tree } = draw({ onDone: () => { done += 1; }, returnFocus: { current: null } });
+  tree.props.ref.current = { isConnected: true, open: false };
+  tree.props.onClose();
+  tree.props.onClose();
+  find(tree, node => node.props.children === '건너뛰기').props.onClick();
+  tree.props.onCancel({ preventDefault() {} });
+  assert.equal(done, 1);
+});
+
+test('화면에서 빠진 dialog의 close 이벤트는 무시한다', () => {
+  let done = 0;
+  const { tree } = draw({ onDone: () => { done += 1; }, returnFocus: { current: null } });
+  tree.props.ref.current = { isConnected: false, open: false };
+  tree.props.onClose();
+  assert.equal(done, 0);
 });

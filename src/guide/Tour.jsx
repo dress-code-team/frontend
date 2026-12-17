@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { TABS } from '../nav/TabBar.jsx';
 import { bubblePlacement, nextStep, TOUR_STEPS } from './tour.js';
 import './tour.css';
@@ -13,6 +13,13 @@ export default function Tour({ onDone, returnFocus }) {
   const [index, setIndex] = useState(0);
   const [place, setPlace] = useState(null);
   const textId = useId();
+  // 버튼, Esc, close 이벤트, 화면 이동이 겹쳐도 끝내기는 한 번만 한다.
+  const finished = useRef(false);
+  const finish = useCallback(() => {
+    if (finished.current) return;
+    finished.current = true;
+    onDone();
+  }, [onDone]);
   const step = TOUR_STEPS[index];
   const last = nextStep(index) === null;
 
@@ -49,26 +56,26 @@ export default function Tour({ onDone, returnFocus }) {
   // 그래서 내려갈 때 경로가 바뀌었는지도 본다. popstate는 화면이 남는 이동(홈에서 홈)을 맡는다.
   useEffect(() => {
     const path = window.location.pathname;
-    window.addEventListener('popstate', onDone);
+    window.addEventListener('popstate', finish);
     return () => {
-      window.removeEventListener('popstate', onDone);
-      if (window.location.pathname !== path) onDone();
+      window.removeEventListener('popstate', finish);
+      if (window.location.pathname !== path) finish();
     };
-  }, [onDone]);
+  }, [finish]);
 
   return (
     <dialog ref={dialog} className="tour" aria-label="사용 가이드" aria-describedby={textId}
-      onCancel={event => { event.preventDefault(); onDone(); }}
+      onCancel={event => { event.preventDefault(); finish(); }}
       // close 이벤트는 늦게 온다. StrictMode가 effect를 다시 실행해 이미 다시 열렸다면 닫힌 것이 아니다.
-      onClose={() => { if (dialog.current?.isConnected && !dialog.current.open) onDone(); }}>
+      onClose={() => { if (dialog.current?.isConnected && !dialog.current.open) finish(); }}>
       <div className="tour-spot" style={place?.spot} aria-hidden="true" />
       <div className="tour-bubble" style={place && { left: place.left, width: place.width, bottom: place.bottom }}>
         <p id={textId} aria-live="polite">{step.text}</p>
         <div>
           <span>{index + 1} / {TOUR_STEPS.length}</span>
-          {!last && <button type="button" onClick={onDone}>건너뛰기</button>}
+          {!last && <button type="button" onClick={finish}>건너뛰기</button>}
           <button type="button" ref={next} className="tour-next"
-            onClick={() => (last ? onDone() : setIndex(nextStep(index)))}>
+            onClick={() => (last ? finish() : setIndex(nextStep(index)))}>
             {last ? '완료' : '다음'}
           </button>
         </div>

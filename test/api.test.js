@@ -249,7 +249,7 @@ test('같은 세션의 늦은 401은 갱신 없이 새 토큰으로 한 번 다�
 test('401을 받기 직전에 다른 계정으로 바뀌면 기본 시안도 다시 저장하지 않는다 (05)', async () => {
   const api = backend({ session: { accessToken: 'old', refreshToken: 'r1', userId: 7 } });
   const deps = swapBefore(api, url => url === '/api/designs');
-  await assert.rejects(saveBaseDesign([1, 2], deps), { status: 401 });
+  await assert.rejects(saveBaseDesign([1, 2], '', deps), { status: 401 });
   assert.equal(postsTo(api, '/designs').length, 1);
   assert.equal(api.count('/auth/refresh'), 0);
   assert.equal(usedTokens(api).includes('Bearer b-access'), false);
@@ -263,7 +263,7 @@ test('갱신 응답이 도착하기 직전에 다른 계정으로 바뀌면 기�
       return renewed();
     },
   });
-  await assert.rejects(saveBaseDesign([1, 2], api.deps), { status: 401 });
+  await assert.rejects(saveBaseDesign([1, 2], '', api.deps), { status: 401 });
   assert.equal(postsTo(api, '/designs').length, 1);
   assert.equal(usedTokens(api).includes('Bearer new'), false);
   assert.deepEqual(api.saved(), other);
@@ -271,7 +271,7 @@ test('갱신 응답이 도착하기 직전에 다른 계정으로 바뀌면 기�
 
 test('같은 세션의 늦은 401은 기본 시안도 새 토큰으로 한 번 다시 저장한다 (05)', async () => {
   const api = backend();
-  const data = await saveBaseDesign([1, 2], api.deps).catch(error => error);
+  const data = await saveBaseDesign([1, 2], '', api.deps).catch(error => error);
   // 모의 백엔드는 본문을 돌려주지 않아 응답 검증에서 실패하지만, 요청은 갱신 뒤 한 번만 다시 갔다.
   assert.ok(data);
   assert.equal(postsTo(api, '/designs').length, 2);

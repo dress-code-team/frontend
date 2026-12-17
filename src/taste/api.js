@@ -84,12 +84,13 @@ export async function fetchSuggestedTags(deps) {
   return { feedbackCount: Number.isSafeInteger(data.feedbackCount) ? data.feedbackCount : 0, suggested };
 }
 
-/** 고른 태그를 기본 시안의 입력으로 저장하고 디자인 ID를 받는다. */
-export async function saveBaseDesign(tagIds, deps) {
+/** 고른 태그와 직접 적은 글을 기본 시안의 입력으로 저장하고 디자인 ID를 받는다. */
+export async function saveBaseDesign(tagIds, freeText, deps) {
+  const text = freeText?.trim();
   const data = await request('/designs', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ usage: 'BASE', tagIds }),
+    body: JSON.stringify({ usage: 'BASE', tagIds, ...(text && { freeText: text }) }),
   }, deps);
   if (!Number.isSafeInteger(data?.designId)) throw new ApiError(201, null);
   return data.designId;
@@ -132,7 +133,10 @@ export async function fetchLatestBaseDesignId(deps) {
   return Number.isSafeInteger(designId) ? designId : null;
 }
 
-/** 만들어진 시안의 이미지, 고른 태그, 다시 만들 때 쓸 입력 ID. */
+/**
+ * 만들어진 시안의 이미지, 고른 태그와 적은 글, 다시 만들 때 쓸 입력 ID.
+ * remaining은 앞으로 더 만들 수 있는 횟수이고, 서버가 알려 주지 않으면 null이다.
+ */
 export async function fetchDesign(designId, deps) {
   const data = await request(`/designs/${designId}`, {}, deps);
   if (!Number.isSafeInteger(data?.designId) || typeof data.imageUrl !== 'string' || data.imageUrl.trim() === '') {
@@ -142,6 +146,11 @@ export async function fetchDesign(designId, deps) {
     designId: data.designId,
     imageUrl: data.imageUrl,
     inputDesignId: Number.isSafeInteger(data.inputDesignId) ? data.inputDesignId : null,
+    freeText: typeof data.freeText === 'string' ? data.freeText : '',
+    remaining: Number.isSafeInteger(data.remainingGenerations) ? data.remainingGenerations : null,
+    tagIds: (Array.isArray(data.tags) ? data.tags : [])
+      .map(tag => tag?.tagId)
+      .filter(tagId => Number.isSafeInteger(tagId)),
     labels: (Array.isArray(data.tags) ? data.tags : [])
       .map(tag => tag?.label)
       .filter(label => typeof label === 'string'),

@@ -48,7 +48,7 @@ export default function WeddingHall({ editing = false }) {
 
   // 취향 확인으로 돌아갈 때는 직전에 낸 선택을 넘겨 다시 채우게 한다.
   const back = () => (editing ? navigate(MY_PATH)
-    : navigate(CONFIRM_PATH, { state: { selections: location.state?.selections } }));
+    : navigate(CONFIRM_PATH, { state: { selections: location.state?.selections, freeText: location.state?.freeText } }));
 
   const save = useRef(null);
   save.current ??= singleFlight(async input => {

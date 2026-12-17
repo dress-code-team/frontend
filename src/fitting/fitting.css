@@ -73,6 +73,9 @@ main:has(.fitting) { max-width: 390px; margin: auto; padding: 0; background: whi
 .reference-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .reference-actions button { flex: 1 1 auto; }
 .making { padding: 20px 8px; border-radius: 12px; background: #fdf0f4; text-align: center; }
+.attachments .making-notice { border-radius: 12px; }
+.attachments .making-notice svg { width: 96px; }
+.review .attachments .making-notice p { color: #2e1c23; }
 .fitting-photos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .fitting-photos .dress-thumb { width: 100%; aspect-ratio: 3/4; text-align: center; }
 .fitting-photos button { width: 100%; border: none; font-size: 14px; min-height: 44px; }

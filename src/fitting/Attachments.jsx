@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Thumbnail } from '../home/Home.jsx';
+import Making from '../making/Making.jsx';
 import { fetchDesign } from '../taste/api.js';
 import { generationFailure, newRequestKey } from '../taste/base.js';
 import { generateReference, prepareReference, uploadPhoto } from './attachments.js';
@@ -53,7 +54,8 @@ function Reference({ reference, update, isOwner, previous }) {
     {view.url ? <img className="reference-preview" src={view.url} alt="생성한 피팅 참고 이미지"
       onError={() => setView({ error: '이미지를 불러오지 못했어요.' })} />
       : view.failed || view.error ? <p role="alert">{view.failed || view.error}</p>
-      : <p className="making" role="status">{designId ? '이미지를 불러오고 있어요.' : '참고 이미지를 만들고 있어요.'}</p>}
+      : designId ? <p className="making" role="status">이미지를 불러오고 있어요.</p>
+      : <Making requestKey={requestKey} />}
     <div className="reference-actions">
       {view.error && <button type="button" onClick={() => retry(n => n + 1)}>다시 확인</button>}
       {(designId || view.failed) && <button type="button" onClick={() =>

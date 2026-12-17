@@ -44,7 +44,34 @@ test('피팅 생성 입력에는 사전 태그와 기타 글만 보내고 특징
   });
   assert.equal(result.inputDesignId, 7);
   assert.ok(result.requestKey);
+  assert.equal(result.text, '진주');
   await assert.rejects(prepareReference({ tags: {}, freeText: ' ' }), { code: 'EMPTY_INPUT' });
+});
+
+test('이미지에 바라는 글은 기록의 기타 글 대신 보내고, 비우면 태그만 보낸다', async () => {
+  const draft = { tags: { 소재: '레이스' }, freeText: '진주' };
+  const sent = [];
+  const request = (path, options) => {
+    if (path === '/style-tags') return Response.json({ data: {
+      categories: [{ label: '소재', tags: [{ label: '레이스', tagId: 23 }] }],
+    } });
+    sent.push(JSON.parse(options.body));
+    return created({ designId: 7 });
+  };
+  assert.equal((await prepareReference(draft, request, ' 소매를 길게 ')).text, '소매를 길게');
+  assert.equal((await prepareReference(draft, request, '  ')).text, '');
+  assert.deepEqual(sent, [
+    { usage: 'FITTING', tagIds: [23], freeText: '소매를 길게' }, { usage: 'FITTING', tagIds: [23] },
+  ]);
+  assert.equal(draft.freeText, '진주');
+  await assert.rejects(prepareReference({ tags: {}, freeText: '진주' }, request, ''), { code: 'EMPTY_INPUT' });
+});
+
+test('새로고침해도 이미지에 적은 글은 100자까지 남고, 글이 아닌 값은 버린다', () => {
+  const text = value => restoreAttachments({ reference: { ...reference, text: value } }).reference.text;
+  assert.equal(text('소매를 길게'), '소매를 길게');
+  assert.equal(text('가'.repeat(120)).length, 100);
+  assert.equal(text(3), undefined);
 });
 
 test('생성 재시도는 같은 요청 키를 쓰고 저장은 결과 ID와 남긴 사진만 포함한다', async () => {

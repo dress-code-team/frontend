@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { useResource } from '../home/Home.jsx';
 import { loadRankings } from '../home/api.js';
 import Problem from '../taste/Problem.jsx';
+import Analyzing from './Analyzing.jsx';
 import { acceptedEvent, forgetReport, loadLatest, pendingReport, reportKey, startReport, watchReport } from './api.js';
 import './report.css';
 
@@ -142,7 +143,7 @@ export default function Report() {
 }
 
 function Actions({ job, report, refresh }) {
-  if (job.busy) return <p role="status">취향을 분석하고 있어요.{report && ' 아래는 이전에 완료한 결과예요.'}</p>;
+  if (job.busy) return <Analyzing reportId={job.id} previous={!!report} />;
   const checkLatest = job.error?.status === 409 || job.error?.status === 400;
   return (
     <>

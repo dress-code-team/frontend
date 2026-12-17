@@ -28,6 +28,11 @@ test('기다린 시간에 따라 안내 문구가 바뀌고 마지막 문구에�
   assert.equal(makingMessage(300), makingMessage(45));
 });
 
+test('화면마다 다른 안내 문구를 쓸 수 있다', () => {
+  const steps = [[0, '처음'], [3, '다음']];
+  assert.deepEqual([0, 2, 3, 99].map(seconds => makingMessage(seconds, steps)), ['처음', '처음', '다음', '다음']);
+});
+
 test('기다린 시간은 1분부터 분을 함께 적는다', () => {
   assert.equal(waitedLabel(0), '0초');
   assert.equal(waitedLabel(59), '59초');

@@ -35,3 +35,17 @@ main:has(.taste-report) { max-width: 390px; margin: 0 auto; padding: 0; backgrou
   display: grid; place-items: center; margin-top: auto; min-height: 52px; border-radius: 12px;
   background: #d02f68; color: white; font-weight: 700; text-decoration: none;
 }
+.analyzing svg { width: 170px; animation: none; }
+.analyzing .note { fill: white; stroke: #eec5d3; stroke-width: 2; }
+.analyzing .entry { animation: analyzing-read 2.4s ease-in-out infinite; }
+.analyzing .heart { fill: #d02f68; }
+.analyzing .line { fill: none; stroke: #e3a9be; stroke-width: 4; stroke-linecap: round; }
+.analyzing .lens { fill: rgb(253 240 244 / 55%); stroke: #98234f; stroke-width: 5; stroke-linecap: round; animation: analyzing-scan 4.8s ease-in-out infinite; }
+@keyframes analyzing-read { 0%, 60%, 100% { opacity: .3; } 25% { opacity: 1; } }
+@keyframes analyzing-scan {
+  0%, 100% { transform: translate(0, 0); } 25% { transform: translate(-52px, 22px); }
+  50% { transform: translate(0, 42px); } 75% { transform: translate(-52px, 58px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .analyzing :is(.entry, .lens) { animation: none; }
+}

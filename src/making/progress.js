@@ -7,8 +7,8 @@ const STEPS = [
 ];
 
 /** 기다린 시간(초)에 보여 줄 문구. */
-export function makingMessage(seconds) {
-  return STEPS.findLast(([from]) => seconds >= from)?.[1] ?? STEPS[0][1];
+export function makingMessage(seconds, steps = STEPS) {
+  return steps.findLast(([from]) => seconds >= from)?.[1] ?? steps[0][1];
 }
 
 /** 기다린 시간. 1분부터는 분을 함께 적는다. */

@@ -46,7 +46,7 @@ test('순위 카드와 빈 목록, 재시도, 로그인 만료를 구분한다',
   const list = props => renderToStaticMarkup(createElement(MemoryRouter, null, createElement(Rankings, props)));
   const first = { fittingId: 17, rank: 1, sequenceNo: 2, shopName: '샵', rating: 5,
     matchPercent: 83, matchedCount: 5, comparedCount: 6 };
-  assert.match(list({ data: [first] }), /href="\/fittings\/17".*2번 드레스.*5점 중 5점.*83%.*6개 중 5개/);
+  assert.match(list({ data: [first] }), /href="\/fittings\/17".*2번 드레스.*5점 중 5점.*83%.*비교 6개 중<br\/>5개 일치/);
   assert.match(list({ data: [{ ...first, matchPercent: null }] }), /비교 불가/);
   assert.match(list({ data: [{ ...first, matchPercent: 0, matchedCount: 0 }] }), />0%</);
   assert.match(list({ data: [] }), /첫 드레스/);
@@ -405,4 +405,17 @@ test('회원 탈퇴 화면은 탭바 없이 확인 전 버튼을 잠그고, 로�
   const login = render({ pathname: '/', state: { relogin: true } });
   assert.match(login, /다시 로그인해 주세요/);
   assert.doesNotMatch(render('/'), /다시 로그인해 주세요/);
+});
+
+test('홈은 순위 제목 옆에 기준 링크와 정렬 안내를 두고, 시트는 열기 전에는 그리지 않는다', () => {
+  withTokens(JSON.stringify({ accessToken: 'a' }), () => {
+    const home = render('/home');
+    assert.match(home, /<h2>내 드레스 순위<\/h2><button type="button" aria-haspopup="dialog">.*순위 기준<\/button>/);
+    assert.match(home, /별점이 높은 순이고, 같으면 일치율 순이에요/);
+    assert.doesNotMatch(home, /<dialog/);
+    const open = render({ pathname: '/home', state: { sheet: true } });
+    assert.match(open, /순위는 이렇게 정해져요/);
+    assert.equal(open.match(/<li>/g).length, 4);
+    assert.match(open, /알겠어요<\/button>/);
+  });
 });

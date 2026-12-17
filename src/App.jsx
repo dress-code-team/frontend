@@ -5,7 +5,7 @@ import RecordPage from './fitting/RecordPage.jsx';
 import BaseDesign from './taste/BaseDesign.jsx';
 import GoogleCallback from './auth/GoogleCallback.jsx';
 import { CALLBACK_PATH } from './auth/google.js';
-import loginDresses from './assets/login-dresses.webp';
+import loginBride from './assets/login-bride.webp';
 import LoginButton from './auth/LoginButton.jsx';
 import RequireLogin from './auth/RequireLogin.jsx';
 import FittingFlow from './fitting/FittingFlow.jsx';
@@ -26,14 +26,14 @@ function GoogleLogo() {
 }
 
 // 반짝임의 가로·세로 위치(%), 크기(px), 시작 시각(초)
-const SPARKLES = [[62, 25, 28, 0], [30, 32, 20, 0.7], [90, 4, 22, 1.4], [70, 44, 18, 2.1], [34, 15, 24, 2.8], [67, 5, 16, 3.5]];
+const SPARKLES = [[68, 11, 28, 0], [25, 21, 20, 0.7], [90, 4, 22, 1.4], [64, 22, 18, 2.1], [10, 7, 24, 2.8], [23, 37, 16, 3.5]];
 
-// context/design/screens/01-login.png 배치. 상단 그림은 서비스 기본 이미지의 드레스 세 벌을 그림체로 다시 칠한 장식이다.
+// context/design/screens/01-login.png 배치. 상단 그림은 AI로 만든 장식이며 실존 인물이 아니다.
 function Login() {
   const relogin = useLocation().state?.relogin;
   return (
     <div className="login">
-      <div className="login-image"><img src={loginDresses} alt="" fetchPriority="high" />
+      <div className="login-image"><img src={loginBride} alt="" fetchPriority="high" />
         {SPARKLES.map(([left, top, size, delay]) => <svg key={delay} viewBox="0 0 24 24" aria-hidden="true"
           style={{ left: left + '%', top: top + '%', width: size, animationDelay: delay + 's' }}>
           <path d="M12 0c1 8 4 11 12 12-8 1-11 4-12 12-1-8-4-11-12-12 8-1 11-4 12-12z" />

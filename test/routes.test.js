@@ -28,7 +28,7 @@ function render(path) {
 
 test('홈에 서비스 이름을 표시한다', () => {
   assert.match(render('/'), /<h1>드레스코드<\/h1>/);
-  assert.match(render('/'), /login-image"><img src="[^"]+login-dresses[^"]*" alt=""/);
+  assert.match(render('/'), /login-image"><img src="[^"]+login-bride[^"]*" alt=""/);
 });
 
 test('홈에서 기록을 추가하고 상세 경로로 이동할 수 있다', () => {

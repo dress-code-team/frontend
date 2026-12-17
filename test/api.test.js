@@ -322,3 +322,15 @@ test('갱신 뒤 다시 보낸 로그아웃이 401이면 새 토큰을 두고 re
   assert.equal(await logout(api.deps), true);
   assert.equal(api.saved(), null);
 });
+
+test('기본 시안의 글을 지우고 저장하면 freeText를 보내지 않는다', async () => {
+  let body;
+  await saveBaseDesign([11], '', {
+    getStorage: () => ({ getItem: () => null }),
+    fetch: async (url, options) => {
+      body = JSON.parse(options.body);
+      return Response.json({ success: true, data: { designId: 9 } }, { status: 201 });
+    },
+  });
+  assert.deepEqual(body, { usage: 'BASE', tagIds: [11] });
+});

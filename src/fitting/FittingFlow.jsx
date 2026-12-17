@@ -101,7 +101,7 @@ function FittingForm({ draft, update, help, onHelp, helpFailed }) {
       <h1>입어본 드레스를 기록해요</h1>
       <p>기억이 안 나면 모르겠음을 골라도 돼요</p>
       <label htmlFor="shop">샵 이름</label>
-      <NameInput id="shop" ref={shop} names={SHOPS} placeholder="방문한 샵 이름"
+      <NameInput id="shop" inputRef={shop} names={SHOPS} placeholder="방문한 샵 이름"
         value={draft.shopName} aria-invalid={!!error} aria-describedby="shop-help"
         onChange={shopName => { update({ shopName }); setError(''); }} />
       <small id="shop-help" role={error ? 'alert' : undefined}>{error || '이름만 적으면 돼요'}</small>

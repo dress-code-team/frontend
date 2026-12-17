@@ -120,16 +120,24 @@ main:has(.taste) { max-width: 390px; margin: auto; padding: 0; background: white
 .taste .redo::backdrop { background: rgb(46 28 35 / 45%); }
 .taste .redo[open] { animation: redo-up .2s ease-out; }
 .taste .redo > div { padding: 20px 20px max(20px, env(safe-area-inset-bottom)); }
-.taste .redo h2 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: normal; }
-.taste .redo p { margin: 4px 0 0; font-size: 14px; }
+.taste .redo h2 { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: normal; }
+.taste .redo p { margin: 4px 0 0; color: #725962; font-size: 14px; }
 .taste .redo button {
   display: block; width: 100%; border: 1px solid #deced4; border-radius: 12px;
   background: white; color: inherit; font: inherit; cursor: pointer;
 }
-.taste .redo .choice { min-height: 56px; margin-top: 12px; padding: 12px 16px; text-align: left; }
-.taste .redo .choice strong { display: block; }
-.taste .redo .choice span { display: block; color: #725962; font-size: 13px; }
-.taste .redo .dismiss { min-height: 48px; margin-top: 12px; border: 0; font-weight: 700; }
+.taste .redo .choice {
+  display: flex; align-items: center; gap: 12px; min-height: 56px; margin-top: 12px; padding: 16px; text-align: left;
+}
+.taste .redo .badge {
+  flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
+  background: #fdf0f4; color: #98234f;
+}
+.taste .redo .badge svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.taste .redo .copy { min-width: 0; }
+.taste .redo .copy strong { display: block; font-weight: 500; }
+.taste .redo .copy span { display: block; margin-top: 2px; color: #725962; font-size: 13px; }
+.taste .redo .dismiss { min-height: 48px; margin-top: 12px; border: 0; color: #725962; font-weight: 500; }
 @keyframes redo-up { from { transform: translateY(100%); } }
 @media (prefers-reduced-motion: reduce) { .taste .redo[open] { animation: none; } }
 

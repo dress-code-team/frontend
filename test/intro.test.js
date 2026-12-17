@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { MemoryRouter } from 'react-router';
+import { BrowserRouter, MemoryRouter } from 'react-router';
 import { createServer } from 'vite';
 import { TOKEN_KEY } from '../src/auth/google.js';
 import { clearMemberDrafts } from '../src/member/cleanup.js';
@@ -56,6 +56,29 @@ test('처음 가입한 회원에게 안내와 시작하기 버튼 하나를 보�
   // 알약 줄은 화면 낭독기에 한 문장으로만 읽힌다.
   assert.match(html, /<p class="intro-reader">취향 고르기, 기본 시안, 드레스 순위 순서<\/p>/);
   assert.match(html, /<div class="intro-flow" aria-hidden="true">/);
+});
+
+// 새로 고침은 브라우저에 남은 history state와 저장소로 앱을 처음부터 다시 그리는 것이다.
+test('시작하기 전에 새로 고쳐도 history state의 로그인 값으로 안내를 다시 그린다', () => {
+  const local = memory();
+  const reload = () => {
+    globalThis.window = {
+      location: { origin: 'http://localhost', href: 'http://localhost/taste/intro', pathname: '/taste/intro', search: '', hash: '' },
+      history: { state: { usr: { login: newcomer }, key: 'k', idx: 0 }, replaceState() {} },
+      sessionStorage: memory({ [TOKEN_KEY]: JSON.stringify({ accessToken: 'a', userId: 7 }) }),
+      localStorage: local,
+    };
+    try {
+      return renderToStaticMarkup(createElement(BrowserRouter, { window: globalThis.window }, createElement(App)));
+    } finally {
+      delete globalThis.window;
+    }
+  };
+  assert.match(reload(), /시작하기/);
+  assert.match(reload(), /시작하기/);
+  assert.equal(local.getItem(introKey(7)), null);
+  local.setItem(introKey(7), 'seen');
+  assert.doesNotMatch(reload(), /시작하기/);
 });
 
 test('본 회원, 기존 회원, 다시 하기 경로에는 안내를 그리지 않는다', () => {

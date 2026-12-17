@@ -10,6 +10,8 @@ const FLOW = ['취향 고르기', '기본 시안', '드레스 순위'];
 /** 대상이 아니면 바로 취향 탐색으로 넘긴다. */
 export default function TasteIntro() {
   const navigate = useNavigate();
+  // 로그인 값(GoogleCallback.jsx가 넘긴다)은 history state에 있어 새로 고쳐도 남는다.
+  // 직접 들어와 값이 없으면 shouldShowIntro가 false라 /taste로 넘긴다.
   const { login } = useLocation().state ?? {};
   const [userId] = useState(() => readDraftOwner()?.userId);
   const [show] = useState(() => shouldShowIntro({ userId, login }));

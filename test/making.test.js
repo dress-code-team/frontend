@@ -43,6 +43,14 @@ test('같은 요청은 다른 화면에 다녀와도 시간이 이어지고 새 
   assert.equal(waitedSeconds('a', 0), 0);
 });
 
+test('시작 시각은 최근 요청 20개만 기억하고 오래된 것부터 지운다', () => {
+  for (let index = 0; index <= 20; index += 1) waitedSeconds(`many-${index}`, 1_000);
+  // 남아 있는 요청은 시간이 이어지고, 밀려난 첫 요청은 처음부터 센다.
+  assert.equal(waitedSeconds('many-1', 11_000), 10);
+  assert.equal(waitedSeconds('many-20', 11_000), 10);
+  assert.equal(waitedSeconds('many-0', 11_000), 0);
+});
+
 test('문구만 화면 낭독기에 알리고 매초 바뀌는 시간은 숨긴다', () => {
   const html = renderToStaticMarkup(createElement(Making, { requestKey: 'render' }));
   assert.match(html, /<p role="status">고른 스타일을 살펴보고 있어요<\/p>/);

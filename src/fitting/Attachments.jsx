@@ -55,7 +55,7 @@ function Reference({ reference, update, isOwner, previous }) {
       onError={() => setView({ error: '이미지를 불러오지 못했어요.' })} />
       : view.failed || view.error ? <p role="alert">{view.failed || view.error}</p>
       : designId ? <p className="making" role="status">이미지를 불러오고 있어요.</p>
-      : <Making requestKey={requestKey} />}
+      : <Making key={requestKey} requestKey={requestKey} />}
     <div className="reference-actions">
       {view.error && <button type="button" onClick={() => retry(n => n + 1)}>다시 확인</button>}
       {(designId || view.failed) && <button type="button" onClick={() =>

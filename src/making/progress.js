@@ -18,10 +18,15 @@ export function waitedLabel(seconds) {
 }
 
 // 다른 화면에 다녀와도 시간이 이어지도록 요청마다 처음 본 시각을 둔다. 새로고침하면 다시 센다.
+// 끝난 요청의 기록이 계속 쌓이지 않게 최근 것만 남긴다.
+const KEPT = 20;
 const starts = new Map();
 
 /** 이 요청을 기다린 시간(초). */
 export function waitedSeconds(requestKey, now = Date.now()) {
-  if (!starts.has(requestKey)) starts.set(requestKey, now);
+  if (!starts.has(requestKey)) {
+    starts.set(requestKey, now);
+    if (starts.size > KEPT) starts.delete(starts.keys().next().value);
+  }
   return Math.max(0, Math.floor((now - starts.get(requestKey)) / 1000));
 }

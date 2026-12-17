@@ -96,7 +96,7 @@ export default function BaseDesign() {
         <>
           <h1>기본 시안을 만들고 있어요</h1>
           <p>조금 걸릴 수 있으니 화면을 닫지 말고 기다려 주세요.</p>
-          <Making requestKey={requestKey} />
+          <Making key={requestKey} requestKey={requestKey} />
         </>
       )}
       {view.phase === 'slow' && (

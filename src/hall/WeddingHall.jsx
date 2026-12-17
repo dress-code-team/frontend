@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
+import NameInput from '../names/NameInput.jsx';
+import { HALLS } from '../names/names.js';
 import { singleFlight } from '../taste/api.js';
 import Problem from '../taste/Problem.jsx';
 import Steps from '../taste/Steps.jsx';
@@ -118,8 +120,8 @@ export default function WeddingHall({ editing = false }) {
             {choices('mood', '분위기', MOODS)}
             {choices('size', '크기', SIZES)}
             <label htmlFor="hall-name">홀 이름 (선택)</label>
-            <input id="hall-name" type="text" placeholder="이름을 입력해 보세요" value={hall.name}
-              disabled={saving} onChange={event => update({ name: event.target.value })} />
+            <NameInput id="hall-name" names={HALLS} placeholder="이름을 입력해 보세요" value={hall.name}
+              disabled={saving} onChange={name => update({ name })} />
           </>
         )}
         <div className="hall-actions">

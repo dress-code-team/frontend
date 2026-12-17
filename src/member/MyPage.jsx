@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { REPLAY_STATE } from '../guide/tour.js';
 import { EDIT_PATH as HALL_EDIT_PATH } from '../hall/WeddingHall.jsx';
 import { TABS } from '../nav/TabBar.jsx';
 import { saveTermsSetting, singleFlight } from '../taste/api.js';
@@ -179,6 +180,9 @@ export default function MyPage() {
           onChange={event => toggleHelp(event.target.checked)} />
       </label>
       {helpError && <Problem error={helpError}>설정을 저장하지 못했어요. 다시 시도해 주세요.</Problem>}
+      <button type="button" className="row" onClick={() => navigate('/home', { state: REPLAY_STATE })}>
+        사용 가이드 다시 보기
+      </button>
 
       <h2>계정</h2>
       <button type="button" className="row" onClick={() => leave.current()} disabled={signingOut}>

@@ -267,7 +267,7 @@ export function Again({ design, onAgain, sheet }) {
       </div>
       {sheet?.open && (
         <RedoSheet initialText={design.freeText} remaining={design.remaining} saving={saving} error={error} onClose={() => sheet.close()}
-          onExplore={sheet.explore} onRemake={text => remake.current(text, sheet.close)} />
+          onExplore={sheet.explore} onEdit={() => setError(null)} onRemake={text => remake.current(text, sheet.close)} />
       )}
     </div>
   );

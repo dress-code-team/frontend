@@ -34,7 +34,7 @@ export function RemakeStep({ titleId, titleRef, text, onText, remaining, saving,
  * 뒤로 가기는 부모가 history를 보고 이 시트를 뺀다. 단계는 history를 늘리지 않고 안에서 바꾼다.
  * remaining을 모르면 횟수는 적지 않는다.
  */
-export default function RedoSheet({ initialText, remaining, saving, error, onRemake, onExplore, onClose }) {
+export default function RedoSheet({ initialText, remaining, saving, error, onEdit, onRemake, onExplore, onClose }) {
   const dialog = useRef(null);
   const heading = useRef(null);
   const firstChoice = useRef(null);
@@ -44,6 +44,8 @@ export default function RedoSheet({ initialText, remaining, saving, error, onRem
   const [text, setText] = useState(initialText);
   const previousStep = useRef(step);
   const title = useId();
+  // 글을 고치면 이전 글로 난 저장 실패 안내는 지운다.
+  const edit = value => { setText(value); onEdit(); };
 
   // 화면에서 빠지기 전에 닫아야 열었던 버튼으로 포커스가 돌아간다.
   useLayoutEffect(() => {
@@ -110,7 +112,7 @@ export default function RedoSheet({ initialText, remaining, saving, error, onRem
             </button>
           </>
         ) : (
-          <RemakeStep titleId={title} titleRef={heading} text={text} onText={setText} remaining={remaining}
+          <RemakeStep titleId={title} titleRef={heading} text={text} onText={edit} remaining={remaining}
             saving={saving} error={error} onBack={() => setStep('choose')} onSubmit={() => onRemake(text.trim())} />
         )}
         <button type="button" className="dismiss" onClick={onClose}>닫기</button>

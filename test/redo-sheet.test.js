@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
+import * as React from 'react';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
@@ -75,4 +76,96 @@ test('2단계는 적은 글을 보여 주고, 저장 중에는 입력 칸과 뒤
 
 test('2단계는 저장 실패를 알린다', () => {
   assert.match(step({ error: { status: 500 } }), /role="alert"><p>저장하지 못했어요\. 다시 시도해 주세요/);
+});
+
+// DOM 테스트 도구가 없어, hook을 직접 채워 컴포넌트를 함수로 부른다. 상태는 다시 그려도 남고 effect는 실행하지 않는다.
+// React 내부 값을 쓰므로 React를 올릴 때 깨질 수 있다.
+const internals = React.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
+function mount(component) {
+  const slots = [];
+  return props => {
+    let index = 0;
+    const slot = initial => {
+      const at = index++;
+      if (!(at in slots)) slots[at] = initial();
+      return at;
+    };
+    const previous = internals.H;
+    internals.H = {
+      useState: initial => {
+        const at = slot(() => initial);
+        return [slots[at], next => { slots[at] = next; }];
+      },
+      useRef: initial => slots[slot(() => ({ current: initial }))],
+      useId: () => 'id',
+      useEffect: () => {},
+      useLayoutEffect: () => {},
+    };
+    try { return component(props); } finally { internals.H = previous; }
+  };
+}
+
+function find(node, match) {
+  if (Array.isArray(node)) return node.reduce((found, child) => found ?? find(child, match), null);
+  if (!node?.props) return null;
+  return match(node) ? node : find(node.props.children, match);
+}
+
+// 카드가 연 시트를 2단계까지 진행한다. card()와 step()은 지금 상태로 다시 그린 값을 준다.
+function openSheet(patch) {
+  const card = mount(Again);
+  const redo = mount(RedoSheet);
+  const cardProps = {
+    design: { ...design, ...patch }, onAgain: noop, sheet: { open: true, show: noop, close: noop, explore: noop },
+  };
+  const sheetProps = () => find(card(cardProps), node => node.type === RedoSheet).props;
+  const view = () => redo(sheetProps());
+  const step = () => find(view(), node => node.type === RemakeStep).props;
+  const enter = () => find(view(), node => node.props.className === 'choice').props.onClick();
+  enter();
+  return { sheetProps, step, enter };
+}
+
+async function failSave(t) {
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ success: false, code: 'COMMON500' }, { status: 500 }));
+  const sheetView = openSheet({ freeText: '진주 단추' });
+  sheetView.step().onText('소매를 길게');
+  sheetView.step().onSubmit();
+  // 가짜 응답을 다 읽고 실패가 상태에 담길 때까지 기다린다.
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(sheetView.step().error?.status, 500);
+  return sheetView;
+}
+
+test('저장에 실패한 뒤 글을 고치면 오류가 사라진다', async t => {
+  const { step } = await failSave(t);
+  step().onText('소매를 짧게');
+  assert.equal(step().error, null);
+  assert.equal(step().text, '소매를 짧게');
+});
+
+test('1단계에 다녀와도 글과 오류는 남고, 글을 고치면 오류가 사라진다', async t => {
+  const { step, enter } = await failSave(t);
+  step().onBack();
+  enter();
+  assert.equal(step().text, '소매를 길게');
+  assert.equal(step().error?.status, 500);
+  step().onText('소매를 짧게');
+  step().onBack();
+  enter();
+  assert.equal(step().error, null);
+});
+
+test('시트는 적은 글의 앞뒤 공백을 떼고 넘긴다', () => {
+  for (const [typed, sent] of [['   ', ''], [' \n ', ''], ['  소매를  더 길게 \n', '소매를  더 길게']]) {
+    const redo = mount(RedoSheet);
+    const made = [];
+    const props = { initialText: '', remaining: 3, saving: false, error: null, onEdit: noop,
+      onRemake: text => made.push(text), onExplore: noop, onClose: noop };
+    const step = () => find(redo(props), node => node.type === RemakeStep).props;
+    find(redo(props), node => node.props.className === 'choice').props.onClick();
+    step().onText(typed);
+    step().onSubmit();
+    assert.deepEqual(made, [sent]);
+  }
 });

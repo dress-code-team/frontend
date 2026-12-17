@@ -77,6 +77,11 @@ test('기본 시안 유무로 시작 화면을 정한다', () => {
   }
 });
 
+test('로그인 값이 없으면 예외 없이 홈을 돌려준다', () => {
+  assert.equal(startPath(null), '/home');
+  assert.equal(startPath(undefined), '/home');
+});
+
 test('이전 콜백을 거절해도 진행 중인 로그인은 성공하고, state는 한 번만 쓴다', async () => {
   const storage = memoryStorage({ 'google-oauth-state': 'current' });
   const fetch = reply({ success: true, data: { accessToken: 'a', refreshToken: 'r', isNewUser: false, user: { nickname: '민지' }, hasBaseDesign: false } });

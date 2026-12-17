@@ -4,7 +4,6 @@ import { draftKey, releaseDraft, sessionDraftKey } from '../fitting/draft.js';
 import { tourKey } from '../guide/tour.js';
 import { reportKeyFor } from '../report/api.js';
 import { pendingBaseKey } from '../taste/base.js';
-import { introKey } from '../taste/intro.js';
 
 const sessionStore = () => window.sessionStorage;
 const browserStorage = () => window.localStorage;
@@ -25,7 +24,7 @@ export function readDraftOwner(getStorage = sessionStore) {
 }
 
 /**
- * 그 회원의 피팅 임시 초안, 기본 시안·리포트 생성 대기 키, 안내 화면과 사용 가이드를 본 기록을 지운다.
+ * 그 회원의 피팅 임시 초안, 기본 시안·리포트 생성 대기 키, 사용 가이드를 본 기록을 지운다.
  * 토큰과 설정은 건드리지 않고, 다른 회원의 기록은 남긴다. 저장소를 쓸 수 없어도 예외를 던지지 않는다.
  */
 export function clearMemberDrafts(owner, getStorage = sessionStore, getLocalStorage = browserStorage) {
@@ -41,11 +40,9 @@ export function clearMemberDrafts(owner, getStorage = sessionStore, getLocalStor
     }
   }
   if (!owner.userId) return;
-  for (const key of [tourKey(owner.userId), introKey(owner.userId)]) {
-    try {
-      getLocalStorage().removeItem(key);
-    } catch {
-      // 남아도 안내를 다시 보여 주지 않을 뿐이다.
-    }
+  try {
+    getLocalStorage().removeItem(tourKey(owner.userId));
+  } catch {
+    // 남아도 가이드를 다시 보여 주지 않을 뿐이다.
   }
 }

@@ -69,10 +69,17 @@ test('AUTH4001과 서버 연결 실패를 안내한다', async () => {
 
 test('기본 시안 유무로 시작 화면을 정한다', () => {
   assert.equal(startPath({ hasBaseDesign: true }), '/home');
-  assert.equal(startPath({ hasBaseDesign: false }), '/taste');
-  // 방금 가입한 회원만 안내 화면을 거친다.
-  assert.equal(startPath({ hasBaseDesign: false, isNewUser: true }), '/taste/intro');
-  assert.equal(startPath({ hasBaseDesign: true, isNewUser: true }), '/home');
+  assert.equal(startPath({ hasBaseDesign: false }), '/taste/intro');
+  // 가입 여부는 보지 않는다.
+  for (const isNewUser of [true, false]) {
+    assert.equal(startPath({ hasBaseDesign: false, isNewUser }), '/taste/intro');
+    assert.equal(startPath({ hasBaseDesign: true, isNewUser }), '/home');
+  }
+});
+
+test('로그인 값이 없으면 예외 없이 홈을 돌려준다', () => {
+  assert.equal(startPath(null), '/home');
+  assert.equal(startPath(undefined), '/home');
 });
 
 test('이전 콜백을 거절해도 진행 중인 로그인은 성공하고, state는 한 번만 쓴다', async () => {

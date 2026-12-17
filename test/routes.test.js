@@ -4,7 +4,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
 import { createServer } from 'vite';
-import { TOKEN_KEY } from '../src/auth/google.js';
+import { TOKEN_KEY, startPath } from '../src/auth/google.js';
 
 let server;
 let App;
@@ -190,6 +190,17 @@ test('로그인 후 도착할 화면이 있다', () => {
   withTokens(JSON.stringify({ accessToken: 'a', refreshToken: 'r' }), () => {
     assert.match(render('/taste'), /<h1>취향 탐색<\/h1>/);
     assert.match(render('/home'), /내 드레스 순위/);
+  });
+});
+
+test('시안 없는 회원에게 startPath가 돌려주는 경로는 앱에 등록돼 있다', () => {
+  const login = { hasBaseDesign: false };
+  const pathname = startPath(login);
+  assert.equal(pathname, '/taste/intro');
+  withTokens(JSON.stringify({ accessToken: 'a' }), () => {
+    const html = render({ pathname, state: { login } });
+    assert.match(html, /내 취향을 먼저 알려주세요/);
+    assert.doesNotMatch(html, /페이지를 찾을 수 없습니다/);
   });
 });
 

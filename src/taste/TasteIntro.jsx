@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
-import { readDraftOwner } from '../member/cleanup.js';
 import { shouldShowIntro, startExplore } from './intro.js';
 import './taste.css';
 import './intro.css';
@@ -13,12 +12,10 @@ export default function TasteIntro() {
   // 로그인 값(GoogleCallback.jsx가 넘긴다)은 history state에 있어 새로 고쳐도 남는다.
   // 직접 들어와 값이 없으면 shouldShowIntro가 false라 /taste로 넘긴다.
   const { login } = useLocation().state ?? {};
-  const [userId] = useState(() => readDraftOwner()?.userId);
-  const [show] = useState(() => shouldShowIntro({ userId, login }));
   const title = useRef(null);
   useEffect(() => { title.current?.focus(); }, []);
 
-  if (!show) return <Navigate to="/taste" replace />;
+  if (!shouldShowIntro(login)) return <Navigate to="/taste" replace />;
   return (
     <section className="taste intro">
       <div className="intro-body">
@@ -36,7 +33,7 @@ export default function TasteIntro() {
         </div>
       </div>
       <small>정답은 없어요. 나중에 언제든 다시 할 수 있어요.</small>
-      <button type="button" className="primary" onClick={() => startExplore(userId, navigate)}>시작하기</button>
+      <button type="button" className="primary" onClick={() => startExplore(navigate)}>시작하기</button>
     </section>
   );
 }

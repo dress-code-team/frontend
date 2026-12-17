@@ -32,6 +32,8 @@ test('띄어쓰기와 대소문자가 달라도, 한글을 조합하는 중에�
 test('이미 다 적은 이름은 후보로 다시 보여 주지 않는다', () => {
   assert.deepEqual(suggestNames(SHOPS, '세인트'), ['세인트헬레나']);
   assert.deepEqual(suggestNames(SHOPS, '모니카블랑쉬'), []);
+  // 띄어쓰기나 대소문자만 다른 이름도 다 적은 것으로 본다.
+  assert.deepEqual(suggestNames(HALLS, 'jk 아트컨벤션'), []);
 });
 
 test('후보 이름은 겹치지 않고 저장할 수 있는 길이다', () => {

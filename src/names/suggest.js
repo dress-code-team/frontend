@@ -17,9 +17,9 @@ function letters(text) {
 export function suggestNames(names, typed) {
   const query = letters(typed);
   if (!query) return [];
-  const found = names.map(name => [name, letters(name).indexOf(query)])
+  const found = names.filter(name => letters(name) !== query).map(name => [name, letters(name).indexOf(query)])
     // 낱자 하나는 거의 모든 이름에 들어 있어 앞부분만 본다.
-    .filter(([name, at]) => name !== typed.trim() && (at === 0 || (at > 0 && query.length > 1)));
+    .filter(([, at]) => at === 0 || (at > 0 && query.length > 1));
   return [...found.filter(([, at]) => at === 0), ...found.filter(([, at]) => at > 0)]
     .slice(0, LIMIT).map(([name]) => name);
 }

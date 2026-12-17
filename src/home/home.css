@@ -37,7 +37,10 @@ main:has(.tour-home) { max-width: 390px; margin: 0 auto; padding: 0; background:
 .rank-guide[open] { animation: rank-guide-up .2s ease-out; }
 .rank-guide > div { padding: 24px 20px max(20px, env(safe-area-inset-bottom)); }
 .tour-home .rank-guide h2 { margin: 0 0 14px; font-size: 17px; }
-.rank-guide ul { display: grid; gap: 10px; margin: 0 0 20px; padding-left: 18px; color: #634751; font-size: 14px; word-break: keep-all; }
+.rank-guide ul { display: grid; gap: 14px; margin: 0 0 16px; padding: 0; list-style: none; color: #634751; font-size: 14px; word-break: keep-all; }
+.rank-guide li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; }
+.rank-guide svg { width: 20px; height: 20px; fill: none; stroke: #782249; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tour-home .rank-guide p { margin: 0 0 20px; padding: 12px; border-radius: 12px; background: #fdf0f4; line-height: inherit; word-break: keep-all; }
 .rank-guide button {
   width: 100%; min-height: 52px; border: 0; border-radius: 12px; background: #d02f68; color: white;
   font: inherit; font-weight: 700; cursor: pointer;

@@ -1,0 +1,10 @@
+.name-input { position: relative; }
+.name-input ul {
+  position: absolute; z-index: 5; top: 100%; left: 0; right: 0; margin: 0; padding: 6px; box-sizing: border-box;
+  list-style: none; background: white; border: 1px solid #deced4; border-radius: 12px; box-shadow: 0 8px 24px rgb(46 28 35 / 14%);
+}
+.name-input li {
+  display: flex; align-items: center; min-height: 44px; padding: 4px 10px; box-sizing: border-box;
+  border-radius: 8px; font-size: 15px; cursor: pointer;
+}
+.name-input li:is(:hover, [aria-selected=true]) { background: #fdf0f4; color: #98234f; }

@@ -320,6 +320,8 @@ test('리포트는 0벌에서 과거 결과를 숨기고 1벌부터 분석할 �
   const pending = view(2, report, { busy: true });
   assert.match(pending, /이전에 완료한 결과.*레이스.*비즈.*가벼워요.*경량.*가벼운 드레스를 보여 주세요.*복사하기/);
   assert.doesNotMatch(pending, /다시 분석하기/);
+  assert.match(pending, /<p role="status">남긴 기록을 살펴보고 있어요<\/p><small aria-hidden="true">기다린 시간 0초/);
+  assert.doesNotMatch(view(1, null, { busy: true }), /이전에 완료한 결과/);
   assert.match(view(2, report, { error: { message: '분석 실패' } }), /분석 실패.*다시 시도.*복사하기/);
   assert.match(view(2, report, { error: { status: 409, message: '분석 중' } }), /최신 결과 확인.*복사하기/);
   assert.match(view(2, report, { id: 2, error: { status: 500 } }), /분석 상태 다시 확인/);
@@ -418,5 +420,21 @@ test('홈은 순위 제목 옆에 기준 링크와 정렬 안내를 두고, 시�
     assert.match(open, /순위는 이렇게 정해져요/);
     assert.equal(open.match(/<li>/g).length, 4);
     assert.match(open, /알겠어요<\/button>/);
+    // 아이콘은 장식이라 읽지 않고, 뜻을 설명하는 문장은 목록 밖 상자에 둔다.
+    assert.equal(open.match(/<li><svg viewBox="0 0 24 24" aria-hidden="true">/g).length, 4);
+    const text = open.slice(open.indexOf('<ul role="list">'), open.indexOf('<button type="button">알겠어요')).replace(/<[^>]+>/g, '');
+    assert.equal(text, '별점이 높은 드레스가 위에 있어요'
+      + '별점이 같으면 일치율이 높은 순, 비교 불가는 그 뒤예요. 일치율도 같으면 먼저 기록한 드레스가 위예요'
+      + '일치율은 위쪽의 내 취향 기본 시안과 비교해요'
+      + '어느 한쪽이 모르겠음인 분류는 비교에서 빠져요'
+      + '비교 N개 중 M개 일치는 비교한 항목 N개 가운데 같은 것이 M개라는 뜻이에요');
+    assert.match(open, /<\/ul><p><strong>비교 N개 중 M개 일치<\/strong>/);
+    for (const word of ['별점', '일치율', '내 취향 기본 시안', '모르겠음']) assert.ok(open.includes(`<strong>${word}</strong>`), word);
+  });
+});
+
+test('홈 제목은 가이드가 끝난 뒤 포커스를 받을 수 있다', () => {
+  withTokens(JSON.stringify({ accessToken: 'a' }), () => {
+    assert.match(render('/home'), /<h1 tabindex="-1">드레스코드<\/h1>/);
   });
 });

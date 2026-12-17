@@ -59,7 +59,7 @@ async function sendWithdraw(mark, { getStorage, getLocalStorage, fetch }) {
   }
   if (response.status !== 200) return 'failed';
   // 계정은 이미 삭제됐으므로, 브라우저를 정리하지 못해도 성공이다.
-  clearMemberDrafts(owner, getStorage);
+  clearMemberDrafts(owner, getStorage, getLocalStorage);
   try {
     // 그사이 다른 계정으로 로그인했으면 그 계정의 토큰과 설정은 남긴다.
     if (clearSession(mark, getStorage) || currentSession(getStorage) === null) clearTermsEnabled(getLocalStorage);

@@ -431,3 +431,9 @@ test('홈은 순위 제목 옆에 기준 링크와 정렬 안내를 두고, 시�
     for (const word of ['별점', '일치율', '내 취향 기본 시안', '모르겠음']) assert.ok(open.includes(`<strong>${word}</strong>`), word);
   });
 });
+
+test('홈 제목은 가이드가 끝난 뒤 포커스를 받을 수 있다', () => {
+  withTokens(JSON.stringify({ accessToken: 'a' }), () => {
+    assert.match(render('/home'), /<h1 tabindex="-1">드레스코드<\/h1>/);
+  });
+});

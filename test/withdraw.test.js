@@ -36,7 +36,7 @@ function memory(entries) {
 
 function setup(respond) {
   const tab = memory([[TOKEN_KEY, session(1)], ...[...MINE, ...OTHERS].map(key => [key, '1'])]);
-  const local = memory([[TERMS_KEY, 'false']]);
+  const local = memory([[TERMS_KEY, 'false'], ['guide-tour-v1:1', 'seen'], ['guide-tour-v1:2', 'seen']]);
   const calls = [];
   const fetch = async (path, options) => {
     calls.push([options.method, path]);
@@ -150,4 +150,14 @@ test('401은 다시 로그인 안내를 넘겨 이동하고, 실패는 이동하
   await leaveWithdraw(navigate, () => failures.push(true), async () => 'failed');
   assert.equal(moves.length, 1);
   assert.deepEqual(failures, [true]);
+});
+
+test('탈퇴하면 그 회원의 가이드 본 기록만 지우고, 로그인 만료(401)에서는 남긴다', async () => {
+  const done = setup(ok);
+  assert.equal(await withdraw(done.deps), 'done');
+  assert.deepEqual([...done.local.items.keys()], ['guide-tour-v1:2']);
+
+  const expired = setup(status(401));
+  assert.equal(await withdraw(expired.deps), 'login');
+  assert.equal(expired.local.items.get('guide-tour-v1:1'), 'seen');
 });

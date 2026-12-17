@@ -32,7 +32,9 @@ main:has(.fitting) { max-width: 390px; margin: auto; padding: 0; background: whi
 .fitting [role=switch]::after { display: block; content: ''; background: white; width: 20px; height: 20px; border-radius: 50%; }
 .fitting [role=switch]:checked { background: #d02f68; }
 .fitting [role=switch]:checked::after { transform: translateX(18px); }
-.fitting .guide { padding: 12px; border: 1px solid #eddee4; border-radius: 12px; font-size: 14px; }
+.fitting .guide { margin-bottom: 20px; padding: 12px; border: 1px solid #eddee4; border-radius: 12px; font-size: 14px; }
+.fitting .guide p { margin: 0; }
+.fitting .guide p + p { margin-top: 6px; }
 .fitting fieldset { padding: 0; border: 0; min-width: 0; margin: 0 0 18px; }
 .choices { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
 .choices label { position: relative; cursor: pointer; }

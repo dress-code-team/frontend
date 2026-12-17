@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Attachments from './Attachments.jsx';
+import FittingTerms from './FittingTerms.jsx';
 import { requestReport, restoreAttachments } from './attachments.js';
 import { apiFetch, fallbackSessionId } from '../auth/api.js';
 import { TOKEN_KEY } from '../auth/google.js';
@@ -107,7 +108,7 @@ function FittingForm({ draft, update, help, onHelp, helpFailed }) {
           onChange={e => onHelp(e.target.checked)} />
       </label>
       {helpFailed && <small role="alert">용어 설명 설정을 저장하지 못했어요. 이전 설정으로 되돌렸어요.</small>}
-      {help && <p className="guide">A라인은 허리에서 아래로 자연스럽게 퍼지고, 머메이드는 무릎 아래부터 퍼져요. 오프숄더는 어깨선이 드러나고, 바스크는 허리가 V자로 내려와요.</p>}
+      {help && <FittingTerms tags={draft.tags} />}
       <TagSelector selections={draft.tags}
         onSelect={(group, value) => update({ tags: { ...draft.tags, [group]: value } })} />
       <label htmlFor="extra">기타 (직접 입력)</label>

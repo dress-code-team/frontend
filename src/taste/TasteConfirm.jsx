@@ -9,6 +9,7 @@ import {
 } from './confirm.js';
 import Problem from './Problem.jsx';
 import Steps from './Steps.jsx';
+import TermsGuide from './TermsGuide.jsx';
 import { useTermsSetting } from './useTermsSetting.js';
 import './taste.css';
 
@@ -121,13 +122,7 @@ export default function TasteConfirm() {
           <p>{load.data.guide}</p>
           <TermsToggle help={help} failed={helpFailed} onChange={toggleHelp} />
           {help && (
-            <div className="guide">
-              {descriptions.length > 0
-                ? descriptions.map(tag => <p key={tag.tagId}><strong>{tag.label}</strong> {tag.description}</p>)
-                : <p>{selectedTagIds(categories, selections).length > 0
-                  ? '고른 용어의 설명을 준비하고 있어요.'
-                  : '용어를 고르면 설명을 보여 드려요.'}</p>}
-            </div>
+            <TermsGuide descriptions={descriptions} hasSelection={selectedTagIds(categories, selections).length > 0} />
           )}
           {categories.map(category => (
             <fieldset key={category.categoryCode} disabled={saving}>

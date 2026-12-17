@@ -34,6 +34,17 @@ export function selectedTagIds(categories, selections) {
     .filter(tagId => tagId != null);
 }
 
+/**
+ * 08은 선택을 분류 이름별 태그 이름으로 들고 있어, 사전의 태그 ID로 바꾼다.
+ * 사전에 없는 이름은 모르겠음(null)으로 둔다.
+ */
+export function selectionsByLabel(categories, tags) {
+  return Object.fromEntries(categories.map(category => [
+    category.categoryCode,
+    category.tags.find(tag => tag.label === tags[category.label])?.tagId ?? null,
+  ]));
+}
+
 /** 지금 고른 태그 중 설명이 있는 것. */
 export function selectedDescriptions(categories, selections) {
   return categories

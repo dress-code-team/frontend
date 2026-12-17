@@ -220,7 +220,7 @@ test('기본 시안 화면은 넘겨받은 입력이 없으면 만든 시안을 
     assert.match(base, /내 취향 기본 시안/);
     assert.match(base, /role="progressbar"[^>]*aria-valuenow="83"/);
     assert.match(base, /role="status">기본 시안을 불러오는 중이에요/);
-    assert.doesNotMatch(base, /다시 만들기|만들고 있어요/);
+    assert.doesNotMatch(base, /다시 하기|만들고 있어요/);
   });
   withTokens(null, () => {
     assert.doesNotMatch(render('/base'), /기본 시안/);
@@ -296,8 +296,8 @@ test('마이페이지는 내 정보를 읽기 전에도 메뉴를 보여 주고,
     assert.match(my, /내 정보를 불러오는 중/);
     assert.match(my, /<button[^>]*disabled=""[^>]*>닉네임 변경/);
     assert.match(my, /<input[^>]*role="switch"[^>]*disabled=""/);
-    assert.match(my, /href="\/taste"/);
-    assert.match(my, /href="\/my\/hall"/);
+    assert.doesNotMatch(my, /href="\/taste"|취향 탐색 다시 하기|<h2>내 취향<\/h2>/);
+    assert.match(my, /<h2>내 정보<\/h2>.*href="\/my\/hall".*<h2>설정<\/h2>/);
     assert.match(my, /<h2>계정<\/h2><button[^>]*>로그아웃<\/button>/);
     assert.match(my, /<a[^>]*href="\/my\/withdraw"[^>]*>회원 탈퇴<\/a>/);
   });

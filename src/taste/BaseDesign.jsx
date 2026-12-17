@@ -9,6 +9,7 @@ import {
 import { saveFailureMessage } from './confirm.js';
 import FreeText from './FreeText.jsx';
 import Problem from './Problem.jsx';
+import RedoSheet from './RedoSheet.jsx';
 import Steps from './Steps.jsx';
 import './taste.css';
 
@@ -90,6 +91,26 @@ export default function BaseDesign() {
     setResumed(null);
     navigate(location.pathname, { replace: true, state: null });
   }
+  // 다시 하기 시트는 history에 한 칸을 더해 열어, 뒤로 가기로도 닫힌다.
+  const sheetOpen = location.state?.sheet === true;
+  const afterClose = useRef(null);
+  const openSheet = () => navigate(location.pathname, { state: { ...location.state, sheet: true } });
+  // 뒤로 가기가 끝난 뒤에 then을 실행한다. 먼저 실행하면 시트의 칸이 history에 남는다.
+  function closeSheet(then = () => {}) {
+    if (afterClose.current) return;
+    afterClose.current = then;
+    navigate(-1);
+  }
+  useEffect(() => {
+    if (sheetOpen) return;
+    const then = afterClose.current;
+    afterClose.current = null;
+    then?.();
+  }, [sheetOpen]);
+  // 시트의 칸을 탐색 화면으로 바꿔, 뒤로 가면 바로 이 화면이 나오게 한다.
+  function explore() {
+    if (!afterClose.current) navigate(EXPLORE_PATH, { replace: true });
+  }
   // 전송 실패나 지연은 같은 요청 키로 다시 물어 같은 작업을 이어 본다.
   const retry = () => setAttempt(previous => previous + 1);
 
@@ -153,14 +174,15 @@ export default function BaseDesign() {
         </>
       )}
       {view.phase === 'done' && (
-        <Finished key={design.designId} design={design} onAgain={(designId, text) => generate(designId, text, true)} />
+        <Finished key={design.designId} design={design} onAgain={(designId, text) => generate(designId, text, true)}
+          sheet={{ open: sheetOpen, show: openSheet, close: closeSheet, explore }} />
       )}
     </section>
   );
 }
 
 // 만들어진 시안. 이미지 파일을 받지 못하면 새로 만들지 않고 같은 이미지를 다시 불러온다.
-function Finished({ design, onAgain }) {
+function Finished({ design, onAgain, sheet }) {
   const [image, setImage] = useState({ failed: false, attempt: 0 });
   return (
     <>
@@ -188,7 +210,7 @@ function Finished({ design, onAgain }) {
       </ul>
       {/* 다시 불러와도 안 되면 파일이 없는 것일 수 있어, 그때는 다시 만들 수 있게 한다. */}
       {design.inputDesignId != null && (!image.failed || image.attempt > 0) && (
-        <Again design={design} onAgain={onAgain} />
+        <Again design={design} onAgain={onAgain} sheet={sheet} />
       )}
       <small>모르겠음으로 남긴 분류는 일치율에서 빼요</small>
       <Link className="primary" to={HOME_PATH}>홈으로 가기</Link>
@@ -197,7 +219,7 @@ function Finished({ design, onAgain }) {
 }
 
 /** 시안을 글로 고쳐 다시 만드는 칸. 고른 태그는 그대로 두고 적은 글만 바꾼다. remaining을 모르면 횟수는 적지 않는다. */
-export function Again({ design, onAgain }) {
+export function Again({ design, onAgain, sheet }) {
   const [text, setText] = useState(design.freeText);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
@@ -234,8 +256,12 @@ export function Again({ design, onAgain }) {
       {error && <Problem error={error}>{saveFailureMessage(error)}</Problem>}
       <div>
         <span>{design.remaining != null && `${design.remaining}번 더 수정할 수 있어요`}</span>
-        <button type="button" disabled={saving} onClick={() => remake.current(text.trim())}>다시 만들기</button>
+        <button type="button" disabled={saving} aria-haspopup="dialog" onClick={sheet?.show}>다시 하기</button>
       </div>
+      {sheet?.open && !saving && (
+        <RedoSheet remaining={design.remaining} onClose={() => sheet.close()} onExplore={sheet.explore}
+          onRemake={() => sheet.close(() => remake.current(text.trim()))} />
+      )}
     </div>
   );
 }

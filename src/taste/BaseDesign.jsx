@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
+import Making from '../making/Making.jsx';
 import { fetchDesign, fetchLatestBaseDesignId, requestImageJob } from './api.js';
 import {
   HOME_PATH, backTarget, forgetPending, generationFailure, imageSource, newRequestKey, readEntry, readPending,
@@ -94,8 +95,8 @@ export default function BaseDesign() {
       {view.phase === 'waiting' && (
         <>
           <h1>기본 시안을 만들고 있어요</h1>
-          <p role="status">고른 취향으로 이미지를 그리는 중이에요. 조금 걸릴 수 있으니 화면을 닫지 말고 기다려 주세요.</p>
-          <div className="canvas waiting" aria-hidden="true" />
+          <p>조금 걸릴 수 있으니 화면을 닫지 말고 기다려 주세요.</p>
+          <Making key={requestKey} requestKey={requestKey} />
         </>
       )}
       {view.phase === 'slow' && (

@@ -2,8 +2,11 @@ import { useId, useState } from 'react';
 import { suggestNames } from './suggest.js';
 import './names.css';
 
-/** 적는 동안 맞는 이름을 보여 주는 입력란. 고르지 않고 적은 이름도 그대로 쓴다. */
-export default function NameInput({ names, value, onChange, ...input }) {
+/**
+ * 적는 동안 맞는 이름을 보여 주는 입력란. 고르지 않고 적은 이름도 그대로 쓴다.
+ * React 19부터 ref는 일반 prop이라 forwardRef 없이 받아 입력란에 연결한다.
+ */
+export default function NameInput({ ref, names, value, onChange, ...input }) {
   const listId = useId();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
@@ -34,7 +37,7 @@ export default function NameInput({ names, value, onChange, ...input }) {
 
   return (
     <div className="name-input">
-      <input {...input} type="text" value={value} autoComplete="off" role="combobox" aria-autocomplete="list"
+      <input {...input} ref={ref} type="text" value={value} autoComplete="off" role="combobox" aria-autocomplete="list"
         aria-expanded={found.length > 0} aria-controls={found.length ? listId : undefined}
         aria-activedescendant={found[active] ? `${listId}-${active}` : undefined}
         onChange={type} onKeyDown={move} onBlur={() => setOpen(false)} />

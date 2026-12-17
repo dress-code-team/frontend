@@ -38,6 +38,7 @@ export function startGoogleLogin(browser = window) {
 /** 기본 시안이 없으면 취향 탐색 안내, 있으면 홈에서 시작한다. */
 // login이 없으면 안내 대상이 아니므로 예외 없이 /home을 돌려준다. 의도한 안전한 기본값이다.
 // 호출부(GoogleCallback.jsx)는 로그인에 성공했을 때만 부르며 항상 객체를 넘긴다.
+// /taste/intro(INTRO_PATH)는 App.jsx에 등록된 경로다.
 export function startPath(login) {
   return shouldShowIntro(login) ? INTRO_PATH : '/home';
 }

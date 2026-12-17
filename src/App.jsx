@@ -15,6 +15,8 @@ import WeddingHall, { EDIT_PATH as HALL_EDIT_PATH, NEXT_PATH as BASE_PATH } from
 import TabBar from './nav/TabBar.jsx';
 import TasteConfirm, { NEXT_PATH as HALL_PATH } from './taste/TasteConfirm.jsx';
 import TasteExplore, { NEXT_PATH as CONFIRM_PATH } from './taste/TasteExplore.jsx';
+import TasteIntro from './taste/TasteIntro.jsx';
+import { INTRO_PATH } from './taste/intro.js';
 
 function GoogleLogo() {
   return <svg viewBox="0 0 48 48" aria-hidden="true">
@@ -57,6 +59,7 @@ export default function App() {
     <main>
       <Routes>
         <Route path="/" element={<Login />} />
+        <Route path={INTRO_PATH} element={<RequireLogin><TasteIntro /></RequireLogin>} />
         <Route path="/taste" element={<RequireLogin><TasteExplore /></RequireLogin>} />
         <Route path={CONFIRM_PATH} element={<RequireLogin><TasteConfirm /></RequireLogin>} />
         <Route path={HALL_PATH} element={<RequireLogin><WeddingHall key="start" /></RequireLogin>} />

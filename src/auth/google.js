@@ -1,3 +1,5 @@
+import { INTRO_PATH, shouldShowIntro } from '../taste/intro.js';
+
 // 클라이언트 ID는 브라우저에 공개되는 값이다. 시크릿은 백엔드에만 둔다.
 const CLIENT_ID = '686755840513-h7h0prnifkjml7gasoj625m0cjdk0kph.apps.googleusercontent.com';
 export const CALLBACK_PATH = '/auth/google/callback';
@@ -33,9 +35,12 @@ export function startGoogleLogin(browser = window) {
   browser.location.assign(buildAuthUrl(browser.location.origin, state));
 }
 
-/** 기본 시안이 있으면 홈, 없으면 취향 탐색에서 시작한다. */
-export function startPath({ hasBaseDesign }) {
-  return hasBaseDesign ? '/home' : '/taste';
+/** 기본 시안이 없으면 취향 탐색 안내, 있으면 홈에서 시작한다. */
+// login이 없으면 안내 대상이 아니므로 예외 없이 /home을 돌려준다. 의도한 안전한 기본값이다.
+// 호출부(GoogleCallback.jsx)는 로그인에 성공했을 때만 부르며 항상 객체를 넘긴다.
+// /taste/intro(INTRO_PATH)는 App.jsx에 등록된 경로다.
+export function startPath(login) {
+  return shouldShowIntro(login) ? INTRO_PATH : '/home';
 }
 
 /** 콜백 주소를 확인하고 백엔드에 로그인한다. 실패하면 화면에 보여줄 문구를 담아 던진다. */

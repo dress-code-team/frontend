@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import Making from '../making/Making.jsx';
-import { fetchDesign, fetchLatestBaseDesignId, requestImageJob } from './api.js';
+import { fetchDesign, fetchLatestBaseDesignId, requestImageJob, saveBaseDesign, singleFlight } from './api.js';
 import {
   HOME_PATH, backTarget, forgetPending, generationFailure, imageSource, newRequestKey, readEntry, readPending,
   rememberPending, waitForJob,
 } from './base.js';
+import { saveFailureMessage } from './confirm.js';
+import FreeText from './FreeText.jsx';
 import Problem from './Problem.jsx';
 import Steps from './Steps.jsx';
 import './taste.css';
@@ -26,7 +28,8 @@ export default function BaseDesign() {
   const requestKey = entry?.requestKey;
   // 취향 확인으로 돌아갈 때 방금 낸 선택을 되살리도록 그대로 돌려준다.
   const selections = flow?.selections;
-  const toConfirm = { state: { selections } };
+  const freeText = flow?.freeText;
+  const toConfirm = { state: { selections, freeText } };
   const back = backTarget(flow);
   const [attempt, setAttempt] = useState(0);
   const [view, setView] = useState({ phase: inputDesignId ? 'waiting' : 'loading' });
@@ -39,7 +42,7 @@ export default function BaseDesign() {
         let designId;
         if (inputDesignId) {
           show({ phase: 'waiting' });
-          rememberPending({ designId: inputDesignId, requestKey, selections });
+          rememberPending({ designId: inputDesignId, requestKey, selections, freeText });
           let jobId;
           try {
             jobId = await requestImageJob(inputDesignId, requestKey);
@@ -52,6 +55,8 @@ export default function BaseDesign() {
               if (!leaving.signal.aborted) setResumed(null);
               return;
             }
+            // 횟수를 다 쓴 것은 다시 시도해도 같으므로 지금 있는 시안으로 안내한다.
+            if (error.status === 429) { show({ phase: 'limit' }); return; }
             throw error;
           }
           const job = await waitForJob(jobId, { signal: leaving.signal });
@@ -74,8 +79,16 @@ export default function BaseDesign() {
   }, [inputDesignId, requestKey, attempt]);
 
   // 사용자가 고른 다시 만들기는 새 요청 키를 써서 새 작업이 된다. 키를 기록에 넣어 새로 고쳐도 다시 만들지 않는다.
-  function generate(designId) {
-    navigate(location.pathname, { replace: true, state: { designId, requestKey: newRequestKey(), selections } });
+  function generate(designId, text = freeText, editing = location.state?.editing) {
+    navigate(location.pathname, {
+      replace: true, state: { designId, requestKey: newRequestKey(), selections, freeText: text, editing },
+    });
+  }
+  // 새로 만들지 못했을 때 이미 있는 시안으로 돌아간다.
+  function showLatest() {
+    forgetPending();
+    setResumed(null);
+    navigate(location.pathname, { replace: true, state: null });
   }
   // 전송 실패나 지연은 같은 요청 키로 다시 물어 같은 작업을 이어 본다.
   const retry = () => setAttempt(previous => previous + 1);
@@ -116,6 +129,16 @@ export default function BaseDesign() {
             {failure.change
               ? <Link to={CONFIRM_PATH} state={toConfirm.state}>취향 다시 고르기</Link>
               : <button type="button" onClick={() => generate(inputDesignId)}>다시 시도</button>}
+            {location.state?.editing && <button type="button" onClick={showLatest}>이전 시안 보기</button>}
+          </div>
+        </>
+      )}
+      {view.phase === 'limit' && (
+        <>
+          <h1>더 만들 수 없어요</h1>
+          <div className="problem" role="alert">
+            <p>기본 시안을 만들 수 있는 횟수를 모두 썼어요. 마지막으로 만든 시안은 계속 볼 수 있어요.</p>
+            <button type="button" onClick={showLatest}>지금 시안 보기</button>
           </div>
         </>
       )}
@@ -130,7 +153,7 @@ export default function BaseDesign() {
         </>
       )}
       {view.phase === 'done' && (
-        <Finished key={design.designId} design={design} onAgain={() => generate(design.inputDesignId)} />
+        <Finished key={design.designId} design={design} onAgain={(designId, text) => generate(designId, text, true)} />
       )}
     </section>
   );
@@ -165,13 +188,54 @@ function Finished({ design, onAgain }) {
       </ul>
       {/* 다시 불러와도 안 되면 파일이 없는 것일 수 있어, 그때는 다시 만들 수 있게 한다. */}
       {design.inputDesignId != null && (!image.failed || image.attempt > 0) && (
-        <div className="again">
-          <p>마음에 들지 않으세요?<br />다시 만들까요?</p>
-          <button type="button" onClick={onAgain}>다시 만들기</button>
-        </div>
+        <Again design={design} onAgain={onAgain} />
       )}
       <small>모르겠음으로 남긴 분류는 일치율에서 빼요</small>
       <Link className="primary" to={HOME_PATH}>홈으로 가기</Link>
     </>
+  );
+}
+
+/** 시안을 글로 고쳐 다시 만드는 칸. 고른 태그는 그대로 두고 적은 글만 바꾼다. remaining을 모르면 횟수는 적지 않는다. */
+export function Again({ design, onAgain }) {
+  const [text, setText] = useState(design.freeText);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(null);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
+  const remake = useRef(null);
+  remake.current ??= singleFlight(async wanted => {
+    // 글이 그대로면 같은 입력으로 다시 만든다.
+    if (wanted === design.freeText) { onAgain(design.inputDesignId, wanted); return; }
+    setSaving(true);
+    setError(null);
+    try {
+      const designId = await saveBaseDesign(design.tagIds, wanted);
+      if (mounted.current) onAgain(designId, wanted);
+    } catch (failure) {
+      setError(failure);
+    } finally {
+      setSaving(false);
+    }
+  });
+
+  if (design.remaining === 0) {
+    return <p className="again">수정할 수 있는 횟수를 모두 썼어요. 이 시안을 계속 쓸 수 있어요.</p>;
+  }
+  return (
+    <div className="again">
+      <FreeText label="바꾸고 싶은 점이 있나요?" hint="새로 그려서 다른 부분도 조금 달라질 수 있어요"
+        placeholder="예) 소매를 더 길고 풍성하게 해 주세요" value={text} disabled={saving}
+        onChange={value => { setText(value); setError(null); }} />
+      {error && <Problem error={error}>{saveFailureMessage(error)}</Problem>}
+      <div>
+        <span>{design.remaining != null && `${design.remaining}번 더 수정할 수 있어요`}</span>
+        <button type="button" disabled={saving} onClick={() => remake.current(text.trim())}>다시 만들기</button>
+      </div>
+    </div>
   );
 }

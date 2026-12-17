@@ -4,7 +4,6 @@ import { EDIT_PATH as HALL_EDIT_PATH } from '../hall/WeddingHall.jsx';
 import { TABS } from '../nav/TabBar.jsx';
 import { saveTermsSetting, singleFlight } from '../taste/api.js';
 import Problem from '../taste/Problem.jsx';
-import { BACK_PATH as EXPLORE_PATH } from '../taste/TasteConfirm.jsx';
 import { readTermsEnabled, writeTermsEnabled } from '../taste/terms.js';
 import { fetchMe, invalidNickname, saveNickname, signOut } from './api.js';
 import '../taste/taste.css';
@@ -170,12 +169,8 @@ export default function MyPage() {
           <button type="submit" disabled={savingName}>저장하기</button>
         </form>
       )}
-
-      <h2>내 취향</h2>
-      <Link className="row" to={EXPLORE_PATH}>
-        <span>취향 탐색 다시 하기<small>기본 시안이 새로 만들어져요</small></span>
-      </Link>
       <Link className="row" to={HALL_EDIT_PATH}>웨딩홀 정보 수정</Link>
+
 
       <h2>설정</h2>
       <label className="row">

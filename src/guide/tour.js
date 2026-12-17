@@ -6,7 +6,7 @@ export const REPLAY_STATE = { replayGuide: true };
 
 export const TOUR_STEPS = [
   { tab: 'home', text: '내 취향으로 만든 기본 시안과 드레스 순위를 여기서 볼 수 있어요' },
-  { tab: 'fitting', text: '입어본 드레스를 선택지로 간단히 기록해요' },
+  { tab: 'fitting', text: '입어본 드레스를 골라서 간단히 기록해요' },
   { tab: 'report', text: '기록이 쌓이면 취향 리포트와 샵에서 말할 문장이 나와요' },
   { tab: 'my', text: '내 정보와 설정은 여기에 있어요. 이 안내는 마이페이지에서 다시 볼 수 있어요' },
 ];

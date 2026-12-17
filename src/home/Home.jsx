@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
-import { Link, useLocation } from 'react-router';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
 import Problem from '../taste/Problem.jsx';
 import { NEXT_PATH as BASE_PATH } from '../hall/WeddingHall.jsx';
 import { loadBase, loadPhoto, loadRankings, photoPath } from './api.js';
+import RankGuideSheet from './RankGuideSheet.jsx';
 import './home.css';
 
 export function useResource(load) {
@@ -94,7 +95,7 @@ function Summary({ item }) {
         {item.matchPercent === null ? <b>비교 불가</b> : (
           <>
             <strong>{item.matchPercent}%</strong>
-            <small>{item.comparedCount}개 중 {item.matchedCount}개</small>
+            <small>비교 {item.comparedCount}개 중<br />{item.matchedCount}개 일치</small>
           </>
         )}
       </span>
@@ -125,6 +126,41 @@ export function Rankings({ data, error, retry }) {
   );
 }
 
+/** 순위 제목과 기준 설명. 시트는 history에 한 칸을 더해 열어, 뒤로 가기로도 닫힌다. */
+function RankingHeading() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const open = location.state?.sheet === true;
+  const closing = useRef(false);
+  useEffect(() => { closing.current = false; }, [open]);
+
+  function show(event) {
+    // Safari는 누른 버튼에 포커스를 주지 않아, 닫은 뒤 돌아올 자리를 직접 잡는다.
+    event.currentTarget.focus();
+    navigate(location.pathname, { state: { ...location.state, sheet: true } });
+  }
+  // 닫기를 두 번 받아도 history는 한 칸만 되돌린다.
+  function close() {
+    if (closing.current) return;
+    closing.current = true;
+    navigate(-1);
+  }
+
+  return (
+    <>
+      <div className="rank-heading">
+        <h2>내 드레스 순위</h2>
+        <button type="button" aria-haspopup="dialog" onClick={show}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8h.01" /></svg>
+          순위 기준
+        </button>
+      </div>
+      <p>별점이 높은 순이고, 같으면 일치율 순이에요</p>
+      {open && <RankGuideSheet onClose={close} />}
+    </>
+  );
+}
+
 export default function Home() {
   const { login, fittingDeleted, fittingMissing, fittingSaved, cleanupFailed, reportNotice } = useLocation().state ?? {};
   const rankings = useResource(loadRankings);
@@ -138,7 +174,7 @@ export default function Home() {
       {cleanupFailed && <p role="alert">임시 초안이 남아 있을 수 있어요. 같은 기록을 다시 저장하지 않도록 확인해 주세요.</p>}
       {login && <p role="status">{login.nickname}님, {login.isNewUser ? '가입을 환영합니다.' : '다시 오셨네요.'}</p>}
       <BaseCard />
-      <h2>내 드레스 순위</h2>
+      <RankingHeading />
       <Rankings {...rankings} />
       <footer><Link to="/fittings/new"><span aria-hidden="true">＋</span> 드레스 기록하기</Link></footer>
     </section>

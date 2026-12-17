@@ -4,9 +4,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { BrowserRouter, MemoryRouter } from 'react-router';
 import { createServer } from 'vite';
-import { TOKEN_KEY } from '../src/auth/google.js';
-import { clearMemberDrafts } from '../src/member/cleanup.js';
-import { introKey, markIntroSeen, shouldShowIntro, startExplore } from '../src/taste/intro.js';
+import { TOKEN_KEY, startPath } from '../src/auth/google.js';
+import { startExplore } from '../src/taste/intro.js';
 
 let server;
 let App;
@@ -32,21 +31,22 @@ function memory(entries = {}) {
 }
 const broken = () => { throw new Error('blocked'); };
 const newcomer = { isNewUser: true, hasBaseDesign: false };
+const returning = { isNewUser: false, hasBaseDesign: false };
 
-function render(state, local = memory()) {
+function render(state, local = memory(), pathname = '/taste/intro') {
   globalThis.window = {
     sessionStorage: memory({ [TOKEN_KEY]: JSON.stringify({ accessToken: 'a', userId: 7 }) }),
     localStorage: local,
   };
   try {
     return renderToStaticMarkup(createElement(MemoryRouter,
-      { initialEntries: [{ pathname: '/taste/intro', state }] }, createElement(App)));
+      { initialEntries: [{ pathname, state }] }, createElement(App)));
   } finally {
     delete globalThis.window;
   }
 }
 
-test('처음 가입한 회원에게 안내와 시작하기 버튼 하나를 보여 준다', () => {
+test('기본 시안이 없는 회원에게 안내와 시작하기 버튼 하나를 보여 준다', () => {
   const html = render({ login: newcomer });
   assert.match(html, /<h1 tabindex="-1">내 취향을 먼저 알려주세요<\/h1>/);
   assert.match(html, /기본 시안을 만들어 드려요\.<br\/>이 시안이 드레스를 비교하는 기준이 돼요/);
@@ -59,14 +59,13 @@ test('처음 가입한 회원에게 안내와 시작하기 버튼 하나를 보�
 });
 
 // 새로 고침은 브라우저에 남은 history state와 저장소로 앱을 처음부터 다시 그리는 것이다.
-test('시작하기 전에 새로 고쳐도 history state의 로그인 값으로 안내를 다시 그린다', () => {
-  const local = memory();
+test('새로 고쳐도 history state의 로그인 값으로 안내를 다시 그린다', () => {
   const reload = () => {
     globalThis.window = {
       location: { origin: 'http://localhost', href: 'http://localhost/taste/intro', pathname: '/taste/intro', search: '', hash: '' },
       history: { state: { usr: { login: newcomer }, key: 'k', idx: 0 }, replaceState() {} },
       sessionStorage: memory({ [TOKEN_KEY]: JSON.stringify({ accessToken: 'a', userId: 7 }) }),
-      localStorage: local,
+      localStorage: memory(),
     };
     try {
       return renderToStaticMarkup(createElement(BrowserRouter, { window: globalThis.window }, createElement(App)));
@@ -76,42 +75,42 @@ test('시작하기 전에 새로 고쳐도 history state의 로그인 값으로 
   };
   assert.match(reload(), /시작하기/);
   assert.match(reload(), /시작하기/);
-  assert.equal(local.getItem(introKey(7)), null);
-  local.setItem(introKey(7), 'seen');
-  assert.doesNotMatch(reload(), /시작하기/);
 });
 
-test('본 회원, 기존 회원, 다시 하기 경로에는 안내를 그리지 않는다', () => {
-  const seen = memory({ [introKey(7)]: 'seen' });
-  assert.doesNotMatch(render({ login: newcomer }, seen), /시작하기/);
-  assert.doesNotMatch(render({ login: { isNewUser: false, hasBaseDesign: false } }), /시작하기/);
+test('기본 시안이 없으면 가입 여부와 상관없이 안내를 그린다', () => {
+  for (const login of [newcomer, returning]) assert.match(render({ login }), /시작하기/);
+});
+
+test('기본 시안이 있거나 로그인 값이 없으면 안내를 그리지 않는다', () => {
+  assert.doesNotMatch(render({ login: { isNewUser: false, hasBaseDesign: true } }), /시작하기/);
   assert.doesNotMatch(render({ login: { isNewUser: true, hasBaseDesign: true } }), /시작하기/);
+  // 직접 진입
   assert.doesNotMatch(render(null), /시작하기/);
 });
 
-test('시작하기는 봤다고 적고 기록을 바꿔 첫 장으로 간다', () => {
-  const local = memory();
+// 다시 하기는 로그인 값 없이 /taste로 간다.
+test('다시 하기로 가는 취향 탐색에는 안내가 없다', () => {
+  const html = render(null, memory(), '/taste');
+  assert.match(html, /<h1>취향 탐색<\/h1>/);
+  assert.doesNotMatch(html, /시작하기/);
+});
+
+test('시작하기는 기록을 바꿔 첫 장으로 간다', () => {
   const moves = [];
-  assert.equal(shouldShowIntro({ userId: 7, login: newcomer }, () => local), true);
-  startExplore(7, (...args) => moves.push(args), () => local);
+  startExplore((...args) => moves.push(args));
   assert.deepEqual(moves, [['/taste', { replace: true }]]);
-  assert.equal(shouldShowIntro({ userId: 7, login: newcomer }, () => local), false);
-  assert.equal(shouldShowIntro({ userId: 8, login: newcomer }, () => local), true);
 });
 
-test('저장소를 쓸 수 없거나 회원 번호가 없어도 예외 없이 탐색으로 간다', () => {
-  const moves = [];
-  assert.equal(shouldShowIntro({ userId: 7, login: newcomer }, broken), false);
-  assert.equal(shouldShowIntro({ login: newcomer }, () => memory()), false);
-  assert.doesNotThrow(() => markIntroSeen(7, broken));
-  startExplore(7, path => moves.push(path), broken);
-  assert.deepEqual(moves, ['/taste']);
+// 안내를 보고 나갔든 시작하기를 눌렀든, 브라우저에 남기는 기록이 없어 다시 로그인하면 또 보인다.
+test('시안을 만들기 전에는 다시 로그인할 때마다 안내를 보여 준다', () => {
+  const local = memory();
+  for (const login of [newcomer, returning, returning]) {
+    assert.equal(startPath(login), '/taste/intro');
+    assert.match(render({ login }, local), /시작하기/);
+    startExplore(() => {});
+  }
 });
 
-test('탈퇴 정리는 그 회원의 안내 기록만 지운다', () => {
-  const local = memory({ [introKey(7)]: 'seen', [introKey(8)]: 'seen' });
-  clearMemberDrafts({ userId: 7 }, () => memory(), () => local);
-  assert.equal(local.getItem(introKey(7)), null);
-  assert.equal(local.getItem(introKey(8)), 'seen');
-  assert.doesNotThrow(() => clearMemberDrafts({ userId: 7 }, () => memory(), broken));
+test('저장소를 막아도 안내를 보여 준다', () => {
+  assert.match(render({ login: returning }, { getItem: broken, setItem: broken, removeItem: broken }), /시작하기/);
 });

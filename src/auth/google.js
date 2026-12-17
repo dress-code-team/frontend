@@ -1,4 +1,4 @@
-import { INTRO_PATH, isFirstTaste } from '../taste/intro.js';
+import { INTRO_PATH, shouldShowIntro } from '../taste/intro.js';
 
 // 클라이언트 ID는 브라우저에 공개되는 값이다. 시크릿은 백엔드에만 둔다.
 const CLIENT_ID = '686755840513-h7h0prnifkjml7gasoj625m0cjdk0kph.apps.googleusercontent.com';
@@ -35,10 +35,9 @@ export function startGoogleLogin(browser = window) {
   browser.location.assign(buildAuthUrl(browser.location.origin, state));
 }
 
-/** 기본 시안이 있으면 홈, 없으면 취향 탐색에서 시작한다. 방금 가입한 회원은 안내를 먼저 본다. */
+/** 기본 시안이 없으면 취향 탐색 안내, 있으면 홈에서 시작한다. */
 export function startPath(login) {
-  if (login.hasBaseDesign) return '/home';
-  return isFirstTaste(login) ? INTRO_PATH : '/taste';
+  return shouldShowIntro(login) ? INTRO_PATH : '/home';
 }
 
 /** 콜백 주소를 확인하고 백엔드에 로그인한다. 실패하면 화면에 보여줄 문구를 담아 던진다. */

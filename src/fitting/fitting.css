@@ -27,7 +27,8 @@ main:has(.fitting) { max-width: 390px; margin: auto; padding: 0; background: whi
   background: #fdf0f4; border-radius: 12px; padding: 12px; margin-bottom: 14px;
 }
 .fitting [role=switch] {
-  appearance: none; background: #846c75; width: 44px; border-radius: 20px; padding: 3px; margin: 0; cursor: pointer;
+  /* iOS Safari는 체크박스 높이를 16px로 잡아 동그라미가 밖으로 나오므로 높이를 정한다. */
+  appearance: none; flex: none; background: #846c75; width: 44px; height: 26px; border-radius: 20px; padding: 3px; margin: 0; cursor: pointer;
 }
 .fitting [role=switch]::after { display: block; content: ''; background: white; width: 20px; height: 20px; border-radius: 50%; }
 .fitting [role=switch]:checked { background: #d02f68; }

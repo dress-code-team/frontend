@@ -11,6 +11,7 @@ main:has(.tour-home) { max-width: 390px; margin: 0 auto; padding: 0; background:
 }
 .tour-home * { box-sizing: border-box; }
 .tour-home h1 { margin: 20px 0 16px; font-size: 21px; font-weight: 800; letter-spacing: -.04em; }
+.tour-home h1:focus { outline: none; }
 .tour-home h2 { margin: 22px 0 12px; font-size: 18px; letter-spacing: -.03em; }
 .tour-home a { text-decoration: none; color: inherit; }
 .tour-home :focus-visible { outline: 3px solid #782249; outline-offset: 2px; }

@@ -7,7 +7,7 @@ import './tour.css';
  * 하단 탭을 차례로 짚는 말풍선 가이드. showModal로 열어 뒤 화면은 조작할 수 없다.
  * 건너뛰기, 완료, Esc(안드로이드의 뒤로 제스처 포함), 화면 이동은 모두 onDone을 부른다.
  */
-export default function Tour({ onDone }) {
+export default function Tour({ onDone, returnFocus }) {
   const dialog = useRef(null);
   const next = useRef(null);
   const [index, setIndex] = useState(0);
@@ -20,7 +20,11 @@ export default function Tour({ onDone }) {
     const element = dialog.current;
     element.showModal();
     next.current.focus();
-    return () => element.close();
+    return () => {
+      element.close();
+      // 첫 방문과 다시 보기는 열기 전 자리가 없어, close()에 맡기면 body로 간다.
+      returnFocus.current?.focus();
+    };
   }, []);
 
   // 탭바의 실제 위치를 재므로 safe-area와 가운데 고정 레이아웃을 따로 계산하지 않는다.
@@ -55,7 +59,8 @@ export default function Tour({ onDone }) {
   return (
     <dialog ref={dialog} className="tour" aria-label="사용 가이드" aria-describedby={textId}
       onCancel={event => { event.preventDefault(); onDone(); }}
-      onClose={() => { if (dialog.current?.isConnected) onDone(); }}>
+      // close 이벤트는 늦게 온다. StrictMode가 effect를 다시 실행해 이미 다시 열렸다면 닫힌 것이 아니다.
+      onClose={() => { if (dialog.current?.isConnected && !dialog.current.open) onDone(); }}>
       <div className="tour-spot" style={place?.spot} aria-hidden="true" />
       <div className="tour-bubble" style={place && { left: place.left, width: place.width, bottom: place.bottom }}>
         <p id={textId} aria-live="polite">{step.text}</p>

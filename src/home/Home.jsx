@@ -165,7 +165,7 @@ function RankingHeading() {
 }
 
 /** 처음 홈에 온 회원과 다시 보기를 누른 회원에게만 가이드를 띄운다. */
-function FirstVisitGuide() {
+function FirstVisitGuide({ returnFocus }) {
   const location = useLocation();
   const navigate = useNavigate();
   const replay = location.state?.replayGuide === true;
@@ -182,16 +182,18 @@ function FirstVisitGuide() {
     markTourSeen(userId);
     setOpen(false);
   }, [userId]);
-  return open && <Tour onDone={done} />;
+  return open && <Tour onDone={done} returnFocus={returnFocus} />;
 }
 
 export default function Home() {
   const { login, fittingDeleted, fittingMissing, fittingSaved, cleanupFailed, reportNotice } = useLocation().state ?? {};
   const rankings = useResource(loadRankings);
+  // 가이드가 끝나면 포커스를 제목으로 보낸다.
+  const title = useRef(null);
   return (
     <section className="tour-home">
-      <FirstVisitGuide />
-      <h1>드레스코드</h1>
+      <FirstVisitGuide returnFocus={title} />
+      <h1 ref={title} tabIndex={-1}>드레스코드</h1>
       {fittingDeleted && <p role="status">드레스 기록을 삭제했어요.</p>}
       {fittingMissing && <p role="status">이미 삭제되었거나 찾을 수 없는 기록이에요.</p>}
       {fittingSaved && <p role="status">드레스 기록을 저장했어요.</p>}

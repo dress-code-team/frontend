@@ -7,7 +7,6 @@ import {
   rememberPending, waitForJob,
 } from './base.js';
 import { saveFailureMessage } from './confirm.js';
-import FreeText from './FreeText.jsx';
 import Problem from './Problem.jsx';
 import RedoSheet from './RedoSheet.jsx';
 import Steps from './Steps.jsx';
@@ -218,28 +217,40 @@ function Finished({ design, onAgain, sheet }) {
   );
 }
 
-/** 시안을 글로 고쳐 다시 만드는 칸. 고른 태그는 그대로 두고 적은 글만 바꾼다. remaining을 모르면 횟수는 적지 않는다. */
+/** 적은 글이 있고 지금 시안의 글과 다를 때만 새 입력을 저장한다. 그 밖에는 같은 입력으로 다시 만든다. */
+export const needsNewInput = (design, text) => text !== '' && text !== design.freeText;
+
+/** 남은 횟수와 다시 하기. 고른 태그는 그대로 두고 시트에서 적은 글만 바꾼다. remaining을 모르면 횟수는 적지 않는다. */
 export function Again({ design, onAgain, sheet }) {
-  const [text, setText] = useState(design.freeText);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const mounted = useRef(false);
+  const closed = useRef(0);
   useEffect(() => {
     mounted.current = true;
     return () => { mounted.current = false; };
   }, []);
+  // 시트를 닫은 횟수를 센다. 저장하는 중에 닫았으면 그 저장으로는 만들지 않는다.
+  useEffect(() => {
+    if (sheet?.open) return;
+    closed.current += 1;
+    setError(null);
+  }, [sheet?.open]);
 
   const remake = useRef(null);
-  remake.current ??= singleFlight(async wanted => {
-    // 글이 그대로면 같은 입력으로 다시 만든다.
-    if (wanted === design.freeText) { onAgain(design.inputDesignId, wanted); return; }
+  remake.current ??= singleFlight(async (text, close) => {
+    if (!needsNewInput(design, text)) {
+      close(() => onAgain(design.inputDesignId, design.freeText));
+      return;
+    }
+    const opened = closed.current;
     setSaving(true);
     setError(null);
     try {
-      const designId = await saveBaseDesign(design.tagIds, wanted);
-      if (mounted.current) onAgain(designId, wanted);
+      const designId = await saveBaseDesign(design.tagIds, text);
+      if (mounted.current && opened === closed.current) close(() => onAgain(designId, text));
     } catch (failure) {
-      setError(failure);
+      if (opened === closed.current) setError(failure);
     } finally {
       setSaving(false);
     }
@@ -250,17 +261,13 @@ export function Again({ design, onAgain, sheet }) {
   }
   return (
     <div className="again">
-      <FreeText label="바꾸고 싶은 점이 있나요?" hint="새로 그려서 다른 부분도 조금 달라질 수 있어요"
-        placeholder="예) 소매를 더 길고 풍성하게 해 주세요" value={text} disabled={saving}
-        onChange={value => { setText(value); setError(null); }} />
-      {error && <Problem error={error}>{saveFailureMessage(error)}</Problem>}
-      <div>
+      <div className="row">
         <span>{design.remaining != null && `${design.remaining}번 더 수정할 수 있어요`}</span>
         <button type="button" disabled={saving} aria-haspopup="dialog" onClick={sheet?.show}>다시 하기</button>
       </div>
-      {sheet?.open && !saving && (
-        <RedoSheet remaining={design.remaining} onClose={() => sheet.close()} onExplore={sheet.explore}
-          onRemake={() => sheet.close(() => remake.current(text.trim()))} />
+      {sheet?.open && (
+        <RedoSheet remaining={design.remaining} saving={saving} error={error} onClose={() => sheet.close()}
+          onExplore={sheet.explore} onRemake={text => remake.current(text, sheet.close)} />
       )}
     </div>
   );

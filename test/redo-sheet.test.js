@@ -6,6 +6,7 @@ import { createServer } from 'vite';
 
 let server;
 let RedoSheet;
+let RemakeStep;
 let Again;
 
 before(async () => {
@@ -14,7 +15,7 @@ before(async () => {
     server: { middlewareMode: true, hmr: false },
     appType: 'custom',
   });
-  ({ default: RedoSheet } = await server.ssrLoadModule('/src/taste/RedoSheet.jsx'));
+  ({ default: RedoSheet, RemakeStep } = await server.ssrLoadModule('/src/taste/RedoSheet.jsx'));
   ({ Again } = await server.ssrLoadModule('/src/taste/BaseDesign.jsx'));
 });
 
@@ -45,4 +46,33 @@ test('카드는 다시 하기를 누르기 전에는 시트를 그리지 않고,
   assert.doesNotMatch(again({}, false), /<dialog/);
   assert.match(again({}, true), /<dialog/);
   assert.doesNotMatch(again({ remaining: 0 }, true), /<dialog|다시 하기/);
+});
+
+// 오류 안내(Problem)가 쓰는 401 링크는 여기서 그리지 않으므로 라우터 없이 그린다.
+const step = patch => render(RemakeStep, {
+  titleId: 't', text: '', onText: noop, remaining: 3, saving: false, error: null, onBack: noop, onSubmit: noop, ...patch,
+}).replaceAll('<!-- -->', '');
+
+test('2단계는 뒤로, 빈 입력 칸, 100자 글자 수, 만들기와 횟수 안내를 보여 준다', () => {
+  const html = step();
+  assert.match(html, /aria-label="이전 선택으로"/);
+  assert.match(html, /<h2 id="t"[^>]*>바꾸고 싶은 점이 있나요\?<\/h2>/);
+  assert.match(html, /<textarea[^>]*><\/textarea>/);
+  assert.match(html, /비워 두면 같은 취향으로 만들어요\. 다른 부분도 조금 달라질 수 있어요/);
+  assert.match(html, /0\/100자/);
+  assert.match(html, />새 시안 만들기<\/button><p class="cost">남은 횟수 3번 중 1번을 써요/);
+  assert.doesNotMatch(step({ remaining: null }), /남은 횟수/);
+});
+
+test('2단계는 적은 글을 보여 주고, 저장 중에는 입력 칸과 뒤로, 만들기를 잠근다', () => {
+  assert.match(step({ text: '소매를 길게' }), />소매를 길게<\/textarea>.*6\/100자/);
+  const html = step({ saving: true });
+  assert.match(html, /<textarea[^>]*disabled=""/);
+  assert.match(html, /class="back"[^>]*disabled=""/);
+  assert.match(html, /class="make" disabled=""/);
+  assert.match(html, /role="status">저장하는 중이에요/);
+});
+
+test('2단계는 저장 실패를 알린다', () => {
+  assert.match(step({ error: { status: 500 } }), /role="alert"><p>저장하지 못했어요\. 다시 시도해 주세요/);
 });

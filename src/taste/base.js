@@ -28,11 +28,11 @@ function pendingKey(storage) {
  * 아직 끝나지 않은 생성 요청을 기억한다. 만드는 동안 다른 화면에 다녀오면 앞 화면이 넘긴 값이 사라지므로,
  * 돌아왔을 때 같은 요청 키로 이어 보려고 둔다. 저장소를 쓸 수 없으면 기억하지 않는다.
  */
-export function rememberPending({ designId, requestKey, selections }, getStorage = sessionStore) {
+export function rememberPending({ designId, requestKey, selections, freeText }, getStorage = sessionStore) {
   try {
     const storage = getStorage();
     const key = pendingKey(storage);
-    if (key) storage.setItem(key, JSON.stringify({ designId, requestKey, selections }));
+    if (key) storage.setItem(key, JSON.stringify({ designId, requestKey, selections, freeText }));
   } catch {
     // 기억하지 못해도 이 화면에서는 그대로 만든다.
   }
@@ -45,7 +45,7 @@ export function readPending(getStorage = sessionStore) {
     const key = pendingKey(storage);
     const saved = key ? JSON.parse(storage.getItem(key)) : null;
     const entry = readEntry(saved);
-    return entry ? { ...entry, selections: saved.selections } : null;
+    return entry ? { ...entry, selections: saved.selections, freeText: saved.freeText } : null;
   } catch {
     return null;
   }
@@ -74,7 +74,7 @@ export const HOME_PATH = '/home';
 export function backTarget(state) {
   const entry = readEntry(state);
   return entry
-    ? { path: HALL_PATH, label: '웨딩홀로', state: { ...entry, selections: state.selections } }
+    ? { path: HALL_PATH, label: '웨딩홀로', state: { ...entry, selections: state.selections, freeText: state.freeText } }
     : { path: HOME_PATH, label: '홈으로' };
 }
 
@@ -134,7 +134,7 @@ export function imageSource(imageUrl, attempt) {
 /** 생성 실패 안내. 취향을 바꿔야 하는 경우(change)와 다시 시도하면 되는 경우를 구분한다. */
 export function generationFailure(errorCode) {
   if (errorCode === 'CONTENT_REJECTED') {
-    return { message: '이 조합으로는 이미지를 만들 수 없어요. 취향을 조금 바꿔 주세요.', change: true };
+    return { message: '이 내용으로는 이미지를 만들 수 없어요. 고른 취향이나 적은 글을 바꿔 주세요.', change: true };
   }
   if (errorCode === 'INTERRUPTED') {
     return { message: '이미지를 만드는 중에 작업이 멈췄어요. 다시 시도해 주세요.', change: false };

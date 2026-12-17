@@ -10,7 +10,8 @@ import {
   waitForJob,
 } from '../src/taste/base.js';
 import {
-  guideMessage, initialSelections, restoredSelections, saveFailureMessage, selectedDescriptions, selectedTagIds,
+  guideMessage, initialSelections, limitText, restoredSelections, saveFailureMessage, selectedDescriptions, selectedTagIds,
+  textLength,
 } from '../src/taste/confirm.js';
 import { TERMS_KEY, readTermsEnabled, termsSaver, writeTermsEnabled } from '../src/taste/terms.js';
 import { afterSave, canChoose, imageStatusOf, resetImage } from '../src/taste/flow.js';
@@ -176,14 +177,18 @@ test('탐색 결과에서 미리 채울 태그만 꺼낸다', async () => {
 test('고른 태그를 기본 시안 입력으로 저장하고 디자인 ID를 받는다', async () => {
   const { calls, deps } = respond(201, { success: true, code: 'COMMON201', message: '', data: { designId: 9, usage: 'BASE' } });
 
-  assert.equal(await saveBaseDesign([11, 23], deps), 9);
+  assert.equal(await saveBaseDesign([11, 23], '  ', deps), 9);
   assert.equal(calls[0].url, '/api/designs');
   assert.equal(calls[0].options.method, 'POST');
   assert.deepEqual(JSON.parse(calls[0].options.body), { usage: 'BASE', tagIds: [11, 23] });
 
-  await assert.rejects(saveBaseDesign([11], respond(400, { success: false, code: 'DESIGN4001' }).deps),
+  // 적은 글은 앞뒤 공백을 빼고 함께 보낸다.
+  await saveBaseDesign([11], ' 소매를 길게 ', deps);
+  assert.deepEqual(JSON.parse(calls[1].options.body), { usage: 'BASE', tagIds: [11], freeText: '소매를 길게' });
+
+  await assert.rejects(saveBaseDesign([11], '', respond(400, { success: false, code: 'DESIGN4001' }).deps),
     error => error.status === 400 && error.code === 'DESIGN4001');
-  await assert.rejects(saveBaseDesign([11], respond(201, { success: true, data: {} }).deps), error => error instanceof ApiError);
+  await assert.rejects(saveBaseDesign([11], '', respond(201, { success: true, data: {} }).deps), error => error instanceof ApiError);
 });
 
 test('탐색 결과로 미리 고르고, 선택지에 없는 값은 모르겠음으로 둔다', () => {
@@ -258,9 +263,14 @@ test('가장 최근 기본 시안과 그 상세를 불러온다', async () => {
   await assert.rejects(fetchLatestBaseDesignId(respond(200, ok({})).deps), error => error instanceof ApiError);
 
   const detail = respond(200, ok({ designId: 12, kind: 'GENERATED', usage: 'BASE', imageUrl: 'http://x/12.png', inputDesignId: 9,
-    tags: [{ tagId: 13, categoryCode: 'SILHOUETTE', label: '머메이드' }, { tagId: 23, categoryCode: 'MATERIAL', label: '레이스' }] }));
+    freeText: '진주 단추', remainingGenerations: 4, tags: [{ tagId: 13, categoryCode: 'SILHOUETTE', label: '머메이드' }, { tagId: 23, categoryCode: 'MATERIAL', label: '레이스' }] }));
   assert.deepEqual(await fetchDesign(12, detail.deps),
-    { designId: 12, imageUrl: 'http://x/12.png', inputDesignId: 9, labels: ['머메이드', '레이스'] });
+    { designId: 12, imageUrl: 'http://x/12.png', inputDesignId: 9, freeText: '진주 단추', remaining: 4,
+      tagIds: [13, 23], labels: ['머메이드', '레이스'] });
+  // 횟수를 알려 주지 않는 서버와도 동작한다.
+  const older = await fetchDesign(12, respond(200, ok({ designId: 12, imageUrl: 'http://x/12.png', freeText: null, tags: [] })).deps);
+  assert.equal(older.remaining, null);
+  assert.equal(older.freeText, '');
   assert.equal(detail.calls[0].url, '/api/designs/12');
   // 이미지가 없는 디자인(빌더 입력)은 시안으로 보여 줄 수 없다.
   await assert.rejects(fetchDesign(9, respond(200, ok({ designId: 9, imageUrl: null, tags: [] })).deps), error => error instanceof ApiError);
@@ -451,10 +461,10 @@ test('용어 설명 설정 저장이 실패해도 멈추지 않고, 다음에 �
 
 test('기본 시안의 뒤로는 시작 흐름이면 웨딩홀로, 아니면 홈으로 간다', () => {
   // 같은 디자인 ID와 요청 키, 직전 선택을 돌려줘야 웨딩홀에서 다시 넘어와도 이미지를 새로 만들지 않는다.
-  const state = { designId: 9, requestKey: 'key-1', selections: { SILHOUETTE: 1 } };
+  const state = { designId: 9, requestKey: 'key-1', selections: { SILHOUETTE: 1 }, freeText: '진주 단추' };
   assert.deepEqual(backTarget(state), { path: '/hall', label: '웨딩홀로', state });
   assert.deepEqual(backTarget({ designId: 9, requestKey: 'key-1' }).state,
-    { designId: 9, requestKey: 'key-1', selections: undefined });
+    { designId: 9, requestKey: 'key-1', selections: undefined, freeText: undefined });
 
   for (const direct of [null, undefined, {}, { designId: 9 }, { selections: { SILHOUETTE: 1 } }]) {
     assert.deepEqual(backTarget(direct), { path: '/home', label: '홈으로' });
@@ -468,7 +478,7 @@ test('진행 중인 생성 요청을 사용자별로 기억하고, 끝나면 지
     setItem: (key, value) => values.set(key, value),
     removeItem: key => values.delete(key),
   });
-  const pending = { designId: 9, requestKey: 'key-1', selections: { SILHOUETTE: 2 } };
+  const pending = { designId: 9, requestKey: 'key-1', selections: { SILHOUETTE: 2 }, freeText: '진주 단추' };
 
   assert.equal(readPending(storage), null);
   rememberPending(pending, storage);
@@ -507,4 +517,10 @@ test('기억한 생성 요청을 쓸 수 없으면 없는 것으로 본다', () 
   assert.equal(readPending(blocked), null);
   assert.doesNotThrow(() => rememberPending({ designId: 9, requestKey: 'key-1' }, blocked));
   assert.doesNotThrow(() => forgetPending(blocked));
+});
+
+test('직접 적는 글은 이모지도 한 글자로 세어 100자까지만 받는다', () => {
+  assert.equal(limitText('가'.repeat(101)), '가'.repeat(100));
+  assert.equal(limitText('😀'.repeat(101)), '😀'.repeat(100));
+  assert.equal(textLength('😀'.repeat(100)), 100);
 });

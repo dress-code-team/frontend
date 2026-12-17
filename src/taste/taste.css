@@ -76,6 +76,17 @@ main:has(.taste) { max-width: 390px; margin: auto; padding: 0; background: white
 }
 .taste form .problem { margin: 0 0 12px; }
 
+/* 직접 적는 칸. 피팅 기록(fitting.css)과 같은 모양이다. */
+.taste .free-text { margin-bottom: 18px; }
+.taste .free-text label { font-weight: 700; }
+.taste .free-text textarea {
+  display: block; width: 100%; margin: 7px 0; border: 1px solid #deced4; border-radius: 12px;
+  padding: 12px; font: inherit; font-size: 16px; color: inherit; background: white; resize: vertical;
+}
+.taste .free-text small { display: flex; justify-content: space-between; gap: 12px; margin: 0; color: #725962; font-size: 13px; }
+.taste .free-text small span:last-child { flex: none; }
+.taste .again .free-text { margin-bottom: 12px; }
+
 /* 05 기본 시안. */
 .taste.base h1 { margin: 8px 0 2px; font-size: 24px; font-weight: 800; letter-spacing: normal; }
 .taste.base h1 + p { margin: 0 0 16px; }

@@ -5,8 +5,9 @@ import {
 } from './api.js';
 import { newRequestKey } from './base.js';
 import {
-  guideMessage, initialSelections, restoredSelections, saveFailureMessage, selectedDescriptions, selectedTagIds,
+  guideMessage, initialSelections, limitText, restoredSelections, saveFailureMessage, selectedDescriptions, selectedTagIds,
 } from './confirm.js';
+import FreeText from './FreeText.jsx';
 import Problem from './Problem.jsx';
 import Steps from './Steps.jsx';
 import TermsGuide from './TermsGuide.jsx';
@@ -36,9 +37,11 @@ export function TermsToggle({ help, failed, onChange }) {
 export default function TasteConfirm() {
   const navigate = useNavigate();
   // 기본 시안 화면에서 돌아왔으면 직전에 낸 선택이 들어 있다.
-  const previous = useRef(useLocation().state?.selections);
+  const returned = useLocation().state;
+  const previous = useRef(returned?.selections);
   const [load, setLoad] = useState({ attempt: 0, data: null, error: null });
   const [selections, setSelections] = useState({});
+  const [freeText, setFreeText] = useState(() => (typeof returned?.freeText === 'string' ? limitText(returned.freeText) : ''));
   // 08과 같이 쓴다. 저장에 실패하면 직전에 저장된 값으로 되돌리고 helpFailed로 알린다.
   const [help, toggleHelp, helpFailed] = useTermsSetting();
   const [saving, setSaving] = useState(false);
@@ -66,12 +69,12 @@ export default function TasteConfirm() {
   }, [load.attempt]);
 
   const save = useRef(null);
-  save.current ??= singleFlight(async (tagIds, picked) => {
+  save.current ??= singleFlight(async (tagIds, picked, text) => {
     setSaving(true);
     setNotice(null);
     let designId;
     try {
-      designId = await saveBaseDesign(tagIds);
+      designId = await saveBaseDesign(tagIds, text);
     } catch (error) {
       setNotice({ error });
       return;
@@ -79,7 +82,9 @@ export default function TasteConfirm() {
       setSaving(false);
     }
     // 요청 키를 여기서 정해 넘기면, 다음 화면을 새로 고쳐도 이미지를 한 번만 만든다.
-    if (mounted.current) navigate(NEXT_PATH, { state: { designId, requestKey: newRequestKey(), selections: picked } });
+    if (mounted.current) {
+      navigate(NEXT_PATH, { state: { designId, requestKey: newRequestKey(), selections: picked, freeText: text } });
+    }
   });
 
   const categories = load.data?.categories;
@@ -96,7 +101,7 @@ export default function TasteConfirm() {
       setNotice({ empty: true });
       return;
     }
-    save.current(tagIds, selections);
+    save.current(tagIds, selections, freeText.trim());
   }
 
   const descriptions = categories ? selectedDescriptions(categories, selections) : [];
@@ -139,6 +144,9 @@ export default function TasteConfirm() {
               </div>
             </fieldset>
           ))}
+          <FreeText label="기타 (직접 입력)" hint="선택지로 표현하기 어려운 특징을 적어요"
+            placeholder="예) 소매 끝에 작은 진주 단추가 있으면 좋겠어요" value={freeText} disabled={saving}
+            onChange={value => { setFreeText(value); setNotice(null); }} />
           {notice?.empty && (
             <div className="problem" role="alert">
               <p>모두 모르겠음이면 시안을 만들 수 없어요. 한 가지 이상 골라 주세요.</p>

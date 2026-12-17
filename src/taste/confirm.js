@@ -1,3 +1,8 @@
+/** 직접 적는 글의 최대 글자 수. 백엔드와 같은 값이다. */
+export const FREE_TEXT_LIMIT = 100;
+export const textLength = text => [...text].length;
+export const limitText = text => [...text].slice(0, FREE_TEXT_LIMIT).join('');
+
 /** 탐색 결과로 미리 고른 값. 선택지에 없는 태그는 버리고 그 분류는 모르겠음(null)으로 둔다. */
 export function initialSelections(categories, suggested) {
   const selections = {};

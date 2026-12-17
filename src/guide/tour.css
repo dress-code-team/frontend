@@ -1,0 +1,29 @@
+/* 화면 전체를 덮는 투명한 dialog. 어둡게 하는 것은 .tour-spot의 그림자라 짚는 탭만 밝게 남는다. */
+.tour {
+  position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0;
+  overflow: hidden; border: 0; background: transparent; color: #2e1c23; font: 14px/1.5 Pretendard, system-ui, sans-serif;
+}
+.tour::backdrop { background: transparent; }
+.tour-spot {
+  position: absolute; box-sizing: border-box; border-radius: 12px;
+  box-shadow: 0 0 0 200vmax rgb(46 28 35 / .6); transition: left .2s, top .2s;
+}
+.tour-bubble {
+  position: absolute; box-sizing: border-box; padding: 16px 16px 10px; border-radius: 16px; background: white;
+  transition: left .2s;
+}
+.tour-bubble p { margin: 0 0 8px; line-height: 1.5; word-break: keep-all; }
+.tour-bubble > div { display: flex; align-items: center; gap: 4px; }
+.tour-bubble span { margin-right: auto; color: #765962; font-size: 12px; font-variant-numeric: tabular-nums; }
+.tour-bubble button {
+  min-width: 44px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: none;
+  color: #634751; font: inherit; font-weight: 700; cursor: pointer;
+}
+.tour-bubble .tour-next { min-width: 72px; background: #d02f68; color: white; }
+.tour-bubble button:focus-visible { outline: 3px solid #782249; outline-offset: 2px; }
+/* 아래를 가리키는 화살표 */
+.tour-bubble i {
+  position: absolute; top: 100%; width: 16px; height: 8px; margin-left: -8px; background: white;
+  clip-path: polygon(0 0, 100% 0, 50% 100%); transition: left .2s;
+}
+@media (prefers-reduced-motion: reduce) { .tour-spot, .tour-bubble, .tour-bubble i { transition: none; } }

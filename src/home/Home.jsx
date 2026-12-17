@@ -1,6 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import Problem from '../taste/Problem.jsx';
+import Tour from '../guide/Tour.jsx';
+import { markTourSeen, shouldShowTour } from '../guide/tour.js';
+import { readDraftOwner } from '../member/cleanup.js';
 import { NEXT_PATH as BASE_PATH } from '../hall/WeddingHall.jsx';
 import { loadBase, loadPhoto, loadRankings, photoPath } from './api.js';
 import RankGuideSheet from './RankGuideSheet.jsx';
@@ -161,11 +164,33 @@ function RankingHeading() {
   );
 }
 
+/** 처음 홈에 온 회원과 다시 보기를 누른 회원에게만 가이드를 띄운다. */
+function FirstVisitGuide() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const replay = location.state?.replayGuide === true;
+  const [userId] = useState(() => readDraftOwner()?.userId);
+  const [open, setOpen] = useState(() => shouldShowTour({ userId, replay }));
+  // 다시 보기 표시는 바로 지워, 새로 고치거나 뒤로 왔을 때 또 뜨지 않게 한다.
+  useEffect(() => {
+    if (!replay) return;
+    const { replayGuide, ...state } = location.state;
+    setOpen(true);
+    navigate(location.pathname, { replace: true, state });
+  }, [replay]);
+  const done = useCallback(() => {
+    markTourSeen(userId);
+    setOpen(false);
+  }, [userId]);
+  return open && <Tour onDone={done} />;
+}
+
 export default function Home() {
   const { login, fittingDeleted, fittingMissing, fittingSaved, cleanupFailed, reportNotice } = useLocation().state ?? {};
   const rankings = useResource(loadRankings);
   return (
     <section className="tour-home">
+      <FirstVisitGuide />
       <h1>드레스코드</h1>
       {fittingDeleted && <p role="status">드레스 기록을 삭제했어요.</p>}
       {fittingMissing && <p role="status">이미 삭제되었거나 찾을 수 없는 기록이에요.</p>}

@@ -1,10 +1,12 @@
 import { fallbackSessionId } from '../auth/api.js';
 import { TOKEN_KEY } from '../auth/google.js';
 import { draftKey, releaseDraft, sessionDraftKey } from '../fitting/draft.js';
+import { tourKey } from '../guide/tour.js';
 import { reportKeyFor } from '../report/api.js';
 import { pendingBaseKey } from '../taste/base.js';
 
 const sessionStore = () => window.sessionStorage;
+const browserStorage = () => window.localStorage;
 
 /**
  * 지금 로그인한 회원의 임시 기록을 가리키는 값. 토큰을 지우면 알 수 없으므로 요청을 보내기 전에 받아 둔다.
@@ -22,10 +24,10 @@ export function readDraftOwner(getStorage = sessionStore) {
 }
 
 /**
- * 그 회원의 피팅 임시 초안과 기본 시안·리포트 생성 대기 키를 지운다. 토큰과 설정은 건드리지 않고,
- * 다른 회원의 기록은 남긴다. 저장소를 쓸 수 없어도 예외를 던지지 않는다.
+ * 그 회원의 피팅 임시 초안, 기본 시안·리포트 생성 대기 키, 사용 가이드를 본 기록을 지운다.
+ * 토큰과 설정은 건드리지 않고, 다른 회원의 기록은 남긴다. 저장소를 쓸 수 없어도 예외를 던지지 않는다.
  */
-export function clearMemberDrafts(owner, getStorage = sessionStore) {
+export function clearMemberDrafts(owner, getStorage = sessionStore, getLocalStorage = browserStorage) {
   if (!owner) return;
   const draft = owner.userId ? draftKey(owner.userId) : sessionDraftKey(owner.sessionId);
   releaseDraft(draft);
@@ -36,5 +38,11 @@ export function clearMemberDrafts(owner, getStorage = sessionStore) {
     } catch {
       // 하나를 지우지 못해도 나머지는 지운다.
     }
+  }
+  if (!owner.userId) return;
+  try {
+    getLocalStorage().removeItem(tourKey(owner.userId));
+  } catch {
+    // 남아도 가이드를 다시 보여 주지 않을 뿐이다.
   }
 }

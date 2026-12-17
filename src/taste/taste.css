@@ -76,6 +76,7 @@ main:has(.taste) { max-width: 390px; margin: auto; padding: 0; background: white
   width: 100%; min-height: 52px; margin-top: 8px; border: none; border-radius: 12px; cursor: pointer;
   background: #d02f68; color: white; font: inherit; font-weight: 700;
 }
+.taste.confirm .limit { margin: 0; color: #725962; font-size: 13px; }
 .taste form .problem { margin: 0 0 12px; }
 
 /* 직접 적는 칸. 피팅 기록(fitting.css)과 같은 모양이다. */

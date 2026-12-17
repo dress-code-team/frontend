@@ -1,3 +1,6 @@
+/** 기본 시안을 처음 만든 뒤 수정할 수 있는 횟수. 백엔드의 image-generation.base-limit에서 처음 한 번을 뺀 값이다. */
+export const BASE_EDIT_LIMIT = 10;
+
 /** 직접 적는 글의 최대 글자 수. 백엔드와 같은 값이다. */
 export const FREE_TEXT_LIMIT = 100;
 export const textLength = text => [...text].length;

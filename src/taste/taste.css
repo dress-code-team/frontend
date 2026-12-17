@@ -58,7 +58,8 @@ main:has(.taste) { max-width: 390px; margin: auto; padding: 0; background: white
 .taste [role=switch]:checked { background: #d02f68; }
 .taste [role=switch]:checked::after { transform: translateX(18px); }
 .taste.confirm .terms + small { display: block; margin-bottom: 16px; color: #725962; }
-.taste .guide { margin-bottom: 20px; padding: 12px; border: 1px solid #eddee4; border-radius: 12px; font-size: 14px; }
+/* 누르는 것으로 보이지 않게 테두리 상자 대신 왼쪽 선만 둔다. */
+.taste .guide { margin: 0 0 20px; padding: 2px 0 2px 12px; border-left: 3px solid #f0c3d2; font-size: 14px; }
 .taste .guide p { margin: 0; }
 .taste .guide p + p { margin-top: 6px; }
 .taste fieldset { padding: 0; border: 0; min-width: 0; margin: 0 0 18px; }

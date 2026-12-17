@@ -5,8 +5,7 @@ import {
 } from './api.js';
 import { newRequestKey } from './base.js';
 import {
-  BASE_EDIT_LIMIT, guideMessage, initialSelections, limitText, restoredSelections, saveFailureMessage, selectedDescriptions,
-  selectedTagIds,
+  guideMessage, initialSelections, limitText, restoredSelections, saveFailureMessage, selectedDescriptions, selectedTagIds,
 } from './confirm.js';
 import FreeText from './FreeText.jsx';
 import Problem from './Problem.jsx';
@@ -155,7 +154,6 @@ export default function TasteConfirm() {
           )}
           {notice?.error && <Problem error={notice.error}>{saveFailureMessage(notice.error)}</Problem>}
           {saving && <p role="status">저장하는 중이에요.</p>}
-          <p className="limit">기본 시안은 처음 만든 뒤 {BASE_EDIT_LIMIT}번까지 수정할 수 있어요. 취향을 다시 골라 만드는 것도 횟수에 들어가요.</p>
           <button type="submit" disabled={saving}>이 취향으로 계속</button>
         </form>
       )}

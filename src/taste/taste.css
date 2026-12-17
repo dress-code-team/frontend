@@ -86,8 +86,10 @@ main:has(.taste) { max-width: 390px; margin: auto; padding: 0; background: white
   position: absolute; inset: auto auto 12px 12px; padding: 5px 10px; border-radius: 14px;
   background: rgb(255 255 255 / .92); color: #634751; font-size: 12px;
 }
-.taste .canvas.waiting { animation: taste-wait 1.4s ease-in-out infinite alternate; }
-@keyframes taste-wait { to { background: #f4eef0; } }
+/* 완성된 이미지와 자리 크기를 맞춰 바뀔 때 화면이 밀리지 않게 한다. */
+.taste .making-notice { aspect-ratio: 2 / 3; }
+.taste .making-notice p { margin: 0; color: #2e1c23; }
+.taste.base .making-notice small { margin: 0; }
 .taste .tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0; padding: 0; list-style: none; }
 .taste .tags li { padding: 8px 12px; border-radius: 20px; background: #98234f; color: white; font-size: 14px; font-weight: 700; }
 .taste .again {
@@ -104,4 +106,3 @@ main:has(.taste) { max-width: 390px; margin: auto; padding: 0; background: white
   display: grid; place-items: center; width: 100%; min-height: 52px; border-radius: 12px;
   background: #d02f68; color: white; font-weight: 700; text-decoration: none;
 }
-@media (prefers-reduced-motion: reduce) { .taste .canvas.waiting { animation: none; } }

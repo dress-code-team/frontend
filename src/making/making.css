@@ -1,0 +1,20 @@
+.making-notice {
+  display: grid; justify-items: center; align-content: center; gap: 6px; padding: 24px 16px;
+  border-radius: 20px; background: #fdf0f4; color: #634751; text-align: center;
+}
+.making-notice svg { width: 150px; max-width: 60%; margin-bottom: 10px; overflow: visible; animation: making-float 3s ease-in-out infinite alternate; }
+.making-notice .dress { fill: white; }
+.making-notice .folds { fill: none; stroke: #eec5d3; stroke-width: 2; stroke-linecap: round; }
+.making-notice .sheen { animation: making-sheen 2.2s ease-in-out infinite; }
+.making-notice .outline {
+  fill: none; stroke: #d02f68; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round;
+  stroke-dasharray: 1; animation: making-draw 4.4s ease-in-out infinite;
+}
+.making-notice p { margin: 0; color: #2e1c23; font-size: 16px; font-weight: 700; }
+.making-notice small { margin: 0; color: #725962; font-size: 13px; font-variant-numeric: tabular-nums; }
+@keyframes making-float { to { transform: translateY(-6px); } }
+@keyframes making-sheen { to { transform: translateX(350px); } }
+@keyframes making-draw { from { stroke-dashoffset: 1; } 55%, 85% { stroke-dashoffset: 0; } to { stroke-dashoffset: -1; } }
+@media (prefers-reduced-motion: reduce) {
+  .making-notice :is(svg, .sheen, .outline) { animation: none; }
+}

@@ -48,3 +48,10 @@ test('보이는 글이 그대로면 같은 입력을 쓰고, 고치거나 지우
   assert.equal(needsNewInput({ ...design, freeText: '' }, ''), false);
   assert.equal(needsNewInput({ ...design, freeText: ' 진주 단추 ' }, '진주 단추'), false);
 });
+
+test('시안의 글이 null이나 undefined면 빈 글과 비교한다', () => {
+  for (const freeText of [null, undefined]) {
+    assert.equal(needsNewInput({ ...design, freeText }, ''), false);
+    assert.equal(needsNewInput({ ...design, freeText }, '소매를 길게'), true);
+  }
+});

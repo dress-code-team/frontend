@@ -217,8 +217,11 @@ function Finished({ design, onAgain, sheet }) {
   );
 }
 
+/** 지금 시안에 쓴 글. 문자열이 아니면 빈 글로 본다. */
+const designText = design => (typeof design.freeText === 'string' ? design.freeText.trim() : '');
+
 /** 보이는 글이 지금 시안의 글과 다르면(지운 것도 포함) 새 입력을 저장한다. 같으면 같은 입력으로 다시 만든다. */
-export const needsNewInput = (design, text) => text !== design.freeText.trim();
+export const needsNewInput = (design, text) => text !== designText(design);
 
 /** 남은 횟수와 다시 하기. 고른 태그는 그대로 두고 시트에서 적은 글만 바꾼다. remaining을 모르면 횟수는 적지 않는다. */
 export function Again({ design, onAgain, sheet }) {
@@ -240,7 +243,7 @@ export function Again({ design, onAgain, sheet }) {
   const remake = useRef(null);
   remake.current ??= singleFlight(async (text, close) => {
     if (!needsNewInput(design, text)) {
-      close(() => onAgain(design.inputDesignId, design.freeText));
+      close(() => onAgain(design.inputDesignId, designText(design)));
       return;
     }
     const opened = closed.current;
@@ -266,7 +269,7 @@ export function Again({ design, onAgain, sheet }) {
         <button type="button" disabled={saving} aria-haspopup="dialog" onClick={sheet?.show}>다시 하기</button>
       </div>
       {sheet?.open && (
-        <RedoSheet initialText={design.freeText} remaining={design.remaining} saving={saving} error={error} onClose={() => sheet.close()}
+        <RedoSheet initialText={designText(design)} remaining={design.remaining} saving={saving} error={error} onClose={() => sheet.close()}
           onExplore={sheet.explore} onEdit={() => setError(null)} onRemake={text => remake.current(text, sheet.close)} />
       )}
     </div>

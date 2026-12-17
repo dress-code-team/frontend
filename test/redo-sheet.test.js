@@ -112,11 +112,11 @@ function find(node, match) {
 }
 
 // 카드가 연 시트를 2단계까지 진행한다. card()와 step()은 지금 상태로 다시 그린 값을 준다.
-function openSheet(patch) {
+function openSheet(patch, { onAgain = noop, close = noop } = {}) {
   const card = mount(Again);
   const redo = mount(RedoSheet);
   const cardProps = {
-    design: { ...design, ...patch }, onAgain: noop, sheet: { open: true, show: noop, close: noop, explore: noop },
+    design: { ...design, ...patch }, onAgain, sheet: { open: true, show: noop, close, explore: noop },
   };
   const sheetProps = () => find(card(cardProps), node => node.type === RedoSheet).props;
   const view = () => redo(sheetProps());
@@ -167,5 +167,15 @@ test('시트는 적은 글의 앞뒤 공백을 떼고 넘긴다', () => {
     step().onText(typed);
     step().onSubmit();
     assert.deepEqual(made, [sent]);
+  }
+});
+
+test('시안의 글이 null이나 undefined면 빈 글로 채우고 같은 입력으로 만든다', () => {
+  for (const freeText of [null, undefined]) {
+    const made = [];
+    const { step } = openSheet({ freeText }, { onAgain: (...args) => made.push(args), close: then => then() });
+    assert.equal(step().text, '');
+    step().onSubmit();
+    assert.deepEqual(made, [[4, '']]);
   }
 });

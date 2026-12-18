@@ -1,9 +1,10 @@
-import { Link, Outlet, Route, Routes, useLocation } from 'react-router';
+import { Link, Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
 import Home from './home/Home.jsx';
 import Report from './report/Report.jsx';
 import RecordPage from './fitting/RecordPage.jsx';
 import BaseDesign from './taste/BaseDesign.jsx';
 import GoogleCallback from './auth/GoogleCallback.jsx';
+import { readAccessToken } from './auth/api.js';
 import { CALLBACK_PATH } from './auth/google.js';
 import loginBride from './assets/login-bride.webp';
 import LoginButton from './auth/LoginButton.jsx';
@@ -33,6 +34,9 @@ const SPARKLES = [[68, 11, 28, 0], [25, 21, 20, 0.7], [90, 4, 22, 1.4], [64, 22,
 // context/design/screens/01-login.png 배치. 상단 그림은 AI로 만든 장식이며 실존 인물이 아니다.
 function Login() {
   const relogin = useLocation().state?.relogin;
+  // 로그인한 채로 첫 주소에 오면 로그아웃된 것처럼 보이지 않게 홈으로 보낸다.
+  // 다시 로그인하라고 보낸 경우(relogin)는 토큰이 남아 있어도 로그인 화면을 보여 준다.
+  if (!relogin && readAccessToken()) return <Navigate to="/home" replace />;
   return (
     <div className="login">
       <div className="login-image"><img src={loginBride} alt="" fetchPriority="high" />

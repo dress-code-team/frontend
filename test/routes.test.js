@@ -31,6 +31,17 @@ test('홈에 서비스 이름을 표시한다', () => {
   assert.match(render('/'), /login-image"><img src="[^"]+login-bride[^"]*" alt=""/);
 });
 
+test('로그인한 채로 첫 주소에 오면 로그인 화면을 그리지 않고, 다시 로그인하라고 보낸 경우에는 그린다', () => {
+  withTokens(JSON.stringify({ accessToken: 'a' }), () => {
+    assert.doesNotMatch(render('/'), /Google로 계속하기/);
+    const relogin = render({ pathname: '/', state: { relogin: true } });
+    assert.match(relogin, /다시 로그인해 주세요/);
+    assert.match(relogin, /Google로 계속하기/);
+  });
+  withTokens(null, () => assert.match(render('/'), /Google로 계속하기/));
+  withTokens('{broken', () => assert.match(render('/'), /Google로 계속하기/));
+});
+
 test('홈에서 기록을 추가하고 상세 경로로 이동할 수 있다', () => {
   withTokens(JSON.stringify({ accessToken: 'a' }), () => {
     const home = render({ pathname: '/home', state: { fittingSaved: true, cleanupFailed: true } });

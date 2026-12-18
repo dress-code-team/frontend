@@ -9,7 +9,7 @@ import ReferenceSheet from './ReferenceSheet.jsx';
 import { TagLookupError } from './review.js';
 
 function message(error) {
-  if (error.status === 401) return <>로그인이 만료됐어요. <Link to="/">다시 로그인</Link></>;
+  if (error.status === 401) return <>로그인이 만료됐어요. <Link to="/" state={{ relogin: true }}>다시 로그인</Link></>;
   if (error instanceof TagLookupError) return error.message;
   if (error.code === 'EMPTY_INPUT') return '드레스 특징을 고르거나 담고 싶은 점을 적어 주세요.';
   if (error.code === 'MEDIA4001') return 'JPG, PNG, WEBP 사진을 선택해 주세요.';

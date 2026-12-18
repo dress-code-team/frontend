@@ -233,7 +233,7 @@ function Review({ draft, update, owner, lockRoute }) {
       </div>
       <ReviewFields draft={draft} update={update} saving={saving} busy={busy} setBusy={setBusy}
         request={request} isOwner={isOwner} setError={setError} />
-      {error && <p role="alert">{error} {needsLogin && <Link to="/">로그인 화면</Link>}</p>}
+      {error && <p role="alert">{error} {needsLogin && <Link to="/" state={{ relogin: true }}>로그인 화면</Link>}</p>}
       <button type="submit" disabled={saving || !!busy || !!waiting}>{saving ? '저장 중…' : '저장하고 홈으로'}</button>
     </form>
   );

@@ -6,7 +6,7 @@ export default function Problem({ error, children, onRetry }) {
     return (
       <div className="problem" role="alert">
         <p>로그인이 만료됐어요. 다시 로그인해 주세요.</p>
-        <Link to="/">로그인 화면으로</Link>
+        <Link to="/" state={{ relogin: true }}>로그인 화면으로</Link>
       </div>
     );
   }

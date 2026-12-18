@@ -44,7 +44,7 @@ export default function EditRecord({ record, onCancel, onSaved, request, isOwner
       const notice = await requestReport(request, true);
       if (form.isConnected) onSaved(notice);
     } catch (failure) {
-      if (failure.status === 401) setError(<>다시 로그인해 주세요. <Link to="/">로그인 화면</Link></>);
+      if (failure.status === 401) setError(<>다시 로그인해 주세요. <Link to="/" state={{ relogin: true }}>로그인 화면</Link></>);
       else if (failure.code === 'DESIGN404') setError('연결할 수 없는 이미지예요. 다시 만들거나 빼 주세요.');
       else if (failure.status === 404) setError(<>기록을 찾을 수 없어요. <Link to="/home">순위로 돌아가기</Link></>);
       else if (failure instanceof TagLookupError) setError(failure.message);

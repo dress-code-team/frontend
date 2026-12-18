@@ -92,7 +92,7 @@ function DeleteDialog({ record, request, close }) {
         navigate('/home', { replace: true, state: { fittingMissing: true } });
         return;
       }
-      setError(failure.status === 401 ? <>로그인이 만료됐어요. <Link to="/">다시 로그인</Link></>
+      setError(failure.status === 401 ? <>로그인이 만료됐어요. <Link to="/" state={{ relogin: true }}>다시 로그인</Link></>
         : '삭제하지 못했어요. 연결을 확인하고 다시 시도해 주세요.');
       pending.current = false;
       setBusy(false);

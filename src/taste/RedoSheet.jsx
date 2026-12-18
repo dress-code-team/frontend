@@ -1,4 +1,5 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import BottomSheet from './BottomSheet.jsx';
 import { saveFailureMessage } from './confirm.js';
 import FreeText from './FreeText.jsx';
 import Problem from './Problem.jsx';
@@ -35,10 +36,8 @@ export function RemakeStep({ titleId, titleRef, text, onText, remaining, saving,
  * remaining을 모르면 횟수는 적지 않는다.
  */
 export default function RedoSheet({ initialText, remaining, saving, error, onEdit, onRemake, onExplore, onClose }) {
-  const dialog = useRef(null);
   const heading = useRef(null);
   const firstChoice = useRef(null);
-  const pressedOutside = useRef(false);
   const [step, setStep] = useState('choose');
   // 지금 시안에 쓴 글로 시작한다. 보이는 글이 곧 생성에 쓰는 글이다.
   const [text, setText] = useState(initialText);
@@ -47,13 +46,6 @@ export default function RedoSheet({ initialText, remaining, saving, error, onEdi
   // 글을 고치면 이전 글로 난 저장 실패 안내는 지운다.
   const edit = value => { setText(value); onEdit(); };
 
-  // 화면에서 빠지기 전에 닫아야 열었던 버튼으로 포커스가 돌아간다.
-  useLayoutEffect(() => {
-    const element = dialog.current;
-    element.showModal();
-    return () => element.close();
-  }, []);
-
   // 단계가 바뀌면 누른 버튼이 사라지므로 포커스를 옮긴다. 키보드가 바로 뜨지 않게 입력창 대신 제목으로 간다.
   useEffect(() => {
     if (previousStep.current === step) return;
@@ -61,62 +53,31 @@ export default function RedoSheet({ initialText, remaining, saving, error, onEdi
     (step === 'write' ? heading : firstChoice).current.focus();
   }, [step]);
 
-  // 휴대폰 키보드는 화면 아래를 덮는다. 보이는 영역에 맞춰 시트를 올리고 높이를 줄인다.
-  useEffect(() => {
-    const viewport = window.visualViewport;
-    if (!viewport) return undefined;
-    const element = dialog.current;
-    function fit() {
-      // 두 손가락으로 확대한 것은 키보드가 아니다.
-      const zoomed = viewport.scale > 1;
-      const covered = zoomed ? 0 : Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
-      element.style.setProperty('--keyboard', `${covered}px`);
-      element.style.setProperty('--visible', zoomed ? '100dvh' : `${viewport.height}px`);
-    }
-    fit();
-    viewport.addEventListener('resize', fit);
-    viewport.addEventListener('scroll', fit);
-    return () => {
-      viewport.removeEventListener('resize', fit);
-      viewport.removeEventListener('scroll', fit);
-    };
-  }, []);
-
   return (
-    <dialog ref={dialog} className="redo" aria-labelledby={title}
-      onCancel={event => { event.preventDefault(); onClose(); }}
-      // 브라우저가 cancel을 건너뛰고 닫은 경우에도 history의 열림 표시를 지운다.
-      onClose={() => { if (dialog.current?.isConnected) onClose(); }}
-      // 안쪽 상자가 시트를 꽉 채우므로, dialog 자신을 누른 것은 바깥(backdrop)이다.
-      // 글을 끌어 고르다 바깥에서 손을 뗀 것은 닫지 않는다.
-      onPointerDown={event => { pressedOutside.current = event.target === event.currentTarget; }}
-      onClick={event => { if (pressedOutside.current && event.target === event.currentTarget) onClose(); }}>
-      <div>
-        {step === 'choose' ? (
-          <>
-            <h2 id={title}>무엇을 다시 할까요?</h2>
-            {remaining != null && <p>남은 횟수 {remaining}번 · 어느 쪽을 골라도 1번 써요</p>}
-            <button type="button" className="choice" ref={firstChoice} onClick={() => setStep('write')}>
-              <Badge icon={IMAGE_ICON} />
-              <span className="copy">
-                <strong>이 취향으로 다시 만들기</strong>
-                <span>바꾸고 싶은 점을 반영해 새 시안을 만들어요</span>
-              </span>
-            </button>
-            <button type="button" className="choice" onClick={onExplore}>
-              <Badge icon={CHECKLIST_ICON} />
-              <span className="copy">
-                <strong>취향 탐색 처음부터 다시 하기</strong>
-                <span>취향을 다시 고르고, 시안도 새로 만들어져요</span>
-              </span>
-            </button>
-          </>
-        ) : (
-          <RemakeStep titleId={title} titleRef={heading} text={text} onText={edit} remaining={remaining}
-            saving={saving} error={error} onBack={() => setStep('choose')} onSubmit={() => onRemake(text.trim())} />
-        )}
-        <button type="button" className="dismiss" onClick={onClose}>닫기</button>
-      </div>
-    </dialog>
+    <BottomSheet titleId={title} onClose={onClose}>
+      {step === 'choose' ? (
+        <>
+          <h2 id={title}>무엇을 다시 할까요?</h2>
+          {remaining != null && <p>남은 횟수 {remaining}번 · 어느 쪽을 골라도 1번 써요</p>}
+          <button type="button" className="choice" ref={firstChoice} onClick={() => setStep('write')}>
+            <Badge icon={IMAGE_ICON} />
+            <span className="copy">
+              <strong>이 취향으로 다시 만들기</strong>
+              <span>바꾸고 싶은 점을 반영해 새 시안을 만들어요</span>
+            </span>
+          </button>
+          <button type="button" className="choice" onClick={onExplore}>
+            <Badge icon={CHECKLIST_ICON} />
+            <span className="copy">
+              <strong>취향 탐색 처음부터 다시 하기</strong>
+              <span>취향을 다시 고르고, 시안도 새로 만들어져요</span>
+            </span>
+          </button>
+        </>
+      ) : (
+        <RemakeStep titleId={title} titleRef={heading} text={text} onText={edit} remaining={remaining}
+          saving={saving} error={error} onBack={() => setStep('choose')} onSubmit={() => onRemake(text.trim())} />
+      )}
+    </BottomSheet>
   );
 }

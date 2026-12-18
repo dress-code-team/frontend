@@ -79,14 +79,14 @@ main:has(.taste) { max-width: 390px; margin: auto; padding: 0; background: white
 .taste form .problem { margin: 0 0 12px; }
 
 /* 직접 적는 칸. 피팅 기록(fitting.css)과 같은 모양이다. */
-.taste .free-text { margin-bottom: 18px; }
-.taste .free-text label { font-weight: 700; }
-.taste .free-text textarea {
+:is(.taste, .fitting) .free-text { margin-bottom: 18px; }
+:is(.taste, .fitting) .free-text label { font-weight: 700; }
+:is(.taste, .fitting) .free-text textarea {
   display: block; width: 100%; margin: 7px 0; border: 1px solid #deced4; border-radius: 12px;
   padding: 12px; font: inherit; font-size: 16px; color: inherit; background: white; resize: vertical;
 }
-.taste .free-text small { display: flex; justify-content: space-between; gap: 12px; margin: 0; color: #725962; font-size: 13px; }
-.taste .free-text small span:last-child { flex: none; }
+:is(.taste, .fitting) .free-text small { display: flex; justify-content: space-between; gap: 12px; margin: 0; color: #725962; font-size: 13px; text-align: left; }
+:is(.taste, .fitting) .free-text small span:last-child { flex: none; }
 
 /* 05 기본 시안. */
 .taste.base h1 { margin: 8px 0 2px; font-size: 24px; font-weight: 800; letter-spacing: normal; }
@@ -112,44 +112,45 @@ main:has(.taste) { max-width: 390px; margin: auto; padding: 0; background: white
   background: white; color: inherit; font: inherit; font-weight: 700; cursor: pointer;
 }
 
-/* 05 다시 하기 시트. 화면 아래에서 올라온다. */
-.taste .redo {
-  /* --keyboard와 --visible은 RedoSheet가 키보드에 가리지 않게 정한다. */
+/* 05 다시 하기와 09 드레스 이미지 시트. 화면 아래에서 올라온다. */
+:is(.taste, .fitting) .redo {
+  /* --keyboard와 --visible은 BottomSheet가 키보드에 가리지 않게 정한다. */
   position: fixed; inset: auto 0 var(--keyboard, 0px); width: 100%; max-width: 390px;
   max-height: min(90dvh, var(--visible, 100dvh)); margin: 0 auto; padding: 0; overflow-y: auto; overscroll-behavior: contain;
   border: 0; border-radius: 20px 20px 0 0; background: white; color: inherit;
 }
-.taste .redo::backdrop { background: rgb(46 28 35 / 45%); }
-.taste .redo[open] { animation: redo-up .2s ease-out; }
-.taste .redo > div { padding: 20px 20px max(20px, env(safe-area-inset-bottom)); }
-.taste .redo h2 { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: normal; }
-.taste .redo p { margin: 4px 0 0; color: #725962; font-size: 14px; }
-.taste .redo button {
+:is(.taste, .fitting) .redo::backdrop { background: rgb(46 28 35 / 45%); }
+:is(.taste, .fitting) .redo[open] { animation: redo-up .2s ease-out; }
+:is(.taste, .fitting) .redo > div { padding: 20px 20px max(20px, env(safe-area-inset-bottom)); }
+:is(.taste, .fitting) .redo h2 { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: normal; }
+:is(.taste, .fitting) .redo p { margin: 4px 0 0; color: #725962; font-size: 14px; }
+:is(.taste, .fitting) .redo button {
   display: block; width: 100%; border: 1px solid #deced4; border-radius: 12px;
   background: white; color: inherit; font: inherit; cursor: pointer;
 }
-.taste .redo .choice {
+:is(.taste, .fitting) .redo .choice {
   display: flex; align-items: center; gap: 12px; min-height: 56px; margin-top: 12px; padding: 16px; text-align: left;
 }
-.taste .redo .badge {
+:is(.taste, .fitting) .redo .badge {
   flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
   background: #fdf0f4; color: #98234f;
 }
-.taste .redo .badge svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.taste .redo .copy { min-width: 0; }
-.taste .redo .copy strong { display: block; font-weight: 500; }
-.taste .redo .copy span { display: block; margin-top: 2px; color: #725962; font-size: 13px; }
-.taste .redo .dismiss { min-height: 48px; margin-top: 12px; border: 0; color: #725962; font-weight: 500; }
-.taste .redo .step-header { display: flex; align-items: center; gap: 4px; margin-bottom: 12px; }
-.taste .redo .step-header h2:focus { outline: none; }
-.taste .redo .back { flex: none; width: 44px; height: 44px; margin-left: -14px; border: 0; font: 30px/1 system-ui; }
-.taste .redo .free-text { margin: 0; }
-.taste .redo .free-text textarea { scroll-margin: 12px; }
-.taste .redo .problem { margin-top: 12px; }
-.taste .redo .make { min-height: 52px; margin-top: 16px; border: 0; background: #d02f68; color: white; font-weight: 700; }
-.taste .redo .cost { margin-top: 8px; text-align: center; font-size: 13px; }
+:is(.taste, .fitting) .redo .badge svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+:is(.taste, .fitting) .redo .copy { min-width: 0; }
+:is(.taste, .fitting) .redo .copy strong { display: block; font-weight: 500; }
+:is(.taste, .fitting) .redo .copy span { display: block; margin-top: 2px; color: #725962; font-size: 13px; }
+:is(.taste, .fitting) .redo .dismiss { min-height: 48px; margin-top: 12px; border: 0; color: #725962; font-weight: 500; }
+:is(.taste, .fitting) .redo .step-header { display: flex; align-items: center; gap: 4px; margin-bottom: 12px; }
+:is(.taste, .fitting) .redo .step-header h2:focus { outline: none; }
+:is(.taste, .fitting) .redo .back { flex: none; width: 44px; height: 44px; margin-left: -14px; border: 0; font: 30px/1 system-ui; }
+:is(.taste, .fitting) .redo .free-text { margin: 0; }
+:is(.taste, .fitting) .redo .free-text textarea { scroll-margin: 12px; }
+:is(.taste, .fitting) .redo .problem { margin-top: 12px; }
+.fitting .redo .problem { color: #b51b43; }
+:is(.taste, .fitting) .redo .make { min-height: 52px; margin-top: 16px; border: 0; background: #d02f68; color: white; font-weight: 700; }
+:is(.taste, .fitting) .redo .cost { margin-top: 8px; text-align: center; font-size: 13px; }
 @keyframes redo-up { from { transform: translateY(100%); } }
-@media (prefers-reduced-motion: reduce) { .taste .redo[open] { animation: none; } }
+@media (prefers-reduced-motion: reduce) { :is(.taste, .fitting) .redo[open] { animation: none; } }
 
 .taste.base > small { display: block; margin: 12px 0 24px; color: #725962; font-size: 13px; }
 .taste .primary {

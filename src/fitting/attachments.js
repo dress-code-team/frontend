@@ -2,6 +2,7 @@ import { apiFetch } from '../auth/api.js';
 import { startReport } from '../report/api.js';
 import { ApiError, fetchImageJob, requestImageJob } from '../taste/api.js';
 import { newRequestKey, waitForJob } from '../taste/base.js';
+import { limitText } from '../taste/confirm.js';
 import { selectedTagIds } from './review.js';
 
 const positive = id => Number.isSafeInteger(id) && id > 0;
@@ -16,6 +17,7 @@ export function restoreAttachments(saved) {
     reference: valid ? {
       inputDesignId: ref.inputDesignId, requestKey: ref.requestKey,
       ...(positive(ref.designId) ? { designId: ref.designId } : {}),
+      ...(typeof ref.text === 'string' ? { text: limitText(ref.text) } : {}),
     } : null,
   };
 }
@@ -39,16 +41,17 @@ export async function uploadPhoto(file, request = apiFetch) {
   return data.mediaId;
 }
 
-export async function prepareReference(draft, request = apiFetch) {
+/** 고른 특징과 이미지에 바라는 글로 생성 입력을 만든다. 글은 다시 만들 때 이어서 고치도록 함께 돌려준다. */
+export async function prepareReference(draft, request = apiFetch, text = draft.freeText) {
   const tagIds = await selectedTagIds(draft, request);
-  const freeText = draft.freeText.trim();
+  const freeText = text.trim();
   if (!tagIds.length && !freeText) throw new ApiError(400, 'EMPTY_INPUT');
   const data = await post('/designs', {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ usage: 'FITTING', tagIds, ...(freeText && { freeText }) }),
   }, request);
   if (!positive(data?.designId)) throw new ApiError(201);
-  return { inputDesignId: data.designId, requestKey: newRequestKey() };
+  return { inputDesignId: data.designId, requestKey: newRequestKey(), text: freeText };
 }
 
 // 재방문과 통신 재시도에는 초안의 키를 사용한다. 새 생성은 사용자가 직접 선택한다.

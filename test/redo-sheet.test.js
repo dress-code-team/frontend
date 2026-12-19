@@ -59,7 +59,7 @@ test('2단계는 뒤로, 입력 칸, 100자 글자 수, 만들기와 횟수 안�
   assert.match(html, /aria-label="이전 선택으로"/);
   assert.match(html, /<h2 id="t"[^>]*>바꾸고 싶은 점이 있나요\?<\/h2>/);
   assert.match(html, /<textarea[^>]*><\/textarea>/);
-  assert.match(html, /비워 두면 요청 없이 같은 취향으로 만들어요\. 다른 부분도 조금 달라질 수 있어요/);
+  assert.match(html, /적은 점만 지금 시안에서 고쳐요\. 비우거나 그대로 두면 같은 취향으로 새로 그려요/);
   assert.match(html, /0\/100자/);
   assert.match(html, />새 시안 만들기<\/button><p class="cost">남은 횟수 3번 중 1번을 써요/);
   assert.doesNotMatch(step({ remaining: null }), /남은 횟수/);
@@ -176,6 +176,6 @@ test('시안의 글이 null이나 undefined면 빈 글로 채우고 같은 입�
     const { step } = openSheet({ freeText }, { onAgain: (...args) => made.push(args), close: then => then() });
     assert.equal(step().text, '');
     step().onSubmit();
-    assert.deepEqual(made, [[4, '']]);
+    assert.deepEqual(made, [[4, '', null]]);
   }
 });

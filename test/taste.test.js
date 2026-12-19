@@ -233,6 +233,9 @@ test('이미지 생성을 입력 ID와 요청 키로 요청한다', async () => 
   assert.equal(calls[0].url, '/api/image-generation-jobs');
   assert.equal(calls[0].options.method, 'POST');
   assert.deepEqual(JSON.parse(calls[0].options.body), { inputDesignId: 9, requestKey: 'key-1' });
+  // 바탕으로 삼을 시안을 주면 함께 보낸다.
+  await requestImageJob(9, 'key-2', deps, 31);
+  assert.deepEqual(JSON.parse(calls[1].options.body), { inputDesignId: 9, requestKey: 'key-2', baseDesignId: 31 });
   // 같은 키로 다시 보내면 200으로 같은 작업이 온다.
   assert.equal(await requestImageJob(9, 'key-1', respond(200, ok({ jobId: 7, status: 'RUNNING' })).deps), 7);
   await assert.rejects(requestImageJob(9, 'k', respond(404, { success: false, code: 'DESIGN404' }).deps),
@@ -278,6 +281,8 @@ test('가장 최근 기본 시안과 그 상세를 불러온다', async () => {
 
 test('앞 화면이 넘긴 생성 요청만 받아들인다', () => {
   assert.deepEqual(readEntry({ designId: 9, requestKey: 'k', extra: 1 }), { designId: 9, requestKey: 'k' });
+  assert.deepEqual(readEntry({ designId: 9, requestKey: 'k', baseDesignId: 31 }), { designId: 9, requestKey: 'k', baseDesignId: 31 });
+  assert.deepEqual(readEntry({ designId: 9, requestKey: 'k', baseDesignId: 'x' }), { designId: 9, requestKey: 'k' });
   for (const state of [null, undefined, {}, { designId: 9 }, { designId: '9', requestKey: 'k' }, { designId: 9, requestKey: '' }]) {
     assert.equal(readEntry(state), null);
   }

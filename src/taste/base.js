@@ -8,9 +8,9 @@ export function newRequestKey(source = globalThis.crypto) {
 
 /** 앞 화면이 넘긴 생성 요청. 형식이 맞지 않으면 null이고, 그때는 이미 만든 시안을 불러온다. */
 export function readEntry(state) {
-  const { designId, requestKey } = state ?? {};
+  const { designId, requestKey, baseDesignId } = state ?? {};
   return Number.isSafeInteger(designId) && typeof requestKey === 'string' && requestKey
-    ? { designId, requestKey }
+    ? { designId, requestKey, ...(Number.isSafeInteger(baseDesignId) && { baseDesignId }) }
     : null;
 }
 
@@ -28,11 +28,11 @@ function pendingKey(storage) {
  * 아직 끝나지 않은 생성 요청을 기억한다. 만드는 동안 다른 화면에 다녀오면 앞 화면이 넘긴 값이 사라지므로,
  * 돌아왔을 때 같은 요청 키로 이어 보려고 둔다. 저장소를 쓸 수 없으면 기억하지 않는다.
  */
-export function rememberPending({ designId, requestKey, selections, freeText }, getStorage = sessionStore) {
+export function rememberPending({ designId, requestKey, baseDesignId, selections, freeText }, getStorage = sessionStore) {
   try {
     const storage = getStorage();
     const key = pendingKey(storage);
-    if (key) storage.setItem(key, JSON.stringify({ designId, requestKey, selections, freeText }));
+    if (key) storage.setItem(key, JSON.stringify({ designId, requestKey, baseDesignId, selections, freeText }));
   } catch {
     // 기억하지 못해도 이 화면에서는 그대로 만든다.
   }

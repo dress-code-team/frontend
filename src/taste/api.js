@@ -99,12 +99,13 @@ export async function saveBaseDesign(tagIds, freeText, deps) {
 /**
  * 저장한 입력으로 기본 시안 이미지를 만들어 달라고 요청한다.
  * 같은 requestKey로 다시 보내면 백엔드가 새로 만들지 않고 같은 작업을 돌려준다.
+ * baseDesignId를 주면 그 시안 그림을 바탕으로 적은 글만 반영해 고친다.
  */
-export async function requestImageJob(inputDesignId, requestKey, deps) {
+export async function requestImageJob(inputDesignId, requestKey, deps, baseDesignId) {
   const data = await request('/image-generation-jobs', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ inputDesignId, requestKey }),
+    body: JSON.stringify({ inputDesignId, requestKey, ...(baseDesignId != null && { baseDesignId }) }),
   }, deps);
   if (!Number.isSafeInteger(data?.jobId)) throw new ApiError(202, null);
   return data.jobId;

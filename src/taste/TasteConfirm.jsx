@@ -5,12 +5,11 @@ import {
 } from './api.js';
 import { newRequestKey } from './base.js';
 import {
-  guideMessage, initialSelections, limitText, restoredSelections, saveFailureMessage, selectedDescriptions, selectedTagIds,
+  guideMessage, initialSelections, inlineTerm, limitText, restoredSelections, saveFailureMessage, selectedTagIds,
 } from './confirm.js';
 import FreeText from './FreeText.jsx';
 import Problem from './Problem.jsx';
 import Steps from './Steps.jsx';
-import TermsGuide from './TermsGuide.jsx';
 import { useTermsSetting } from './useTermsSetting.js';
 import './taste.css';
 
@@ -29,6 +28,47 @@ export function TermsToggle({ help, failed, onChange }) {
         <input type="checkbox" role="switch" checked={help} onChange={event => onChange(event.target.checked)} />
       </label>
       {failed && <small role="alert">용어 설명 설정을 저장하지 못했어요. 이전 설정으로 되돌렸어요.</small>}
+    </>
+  );
+}
+
+/**
+ * 분류 줄 바로 아래의 한 줄 설명. 고른 칩 하나의 설명이고, 모르겠음이면 안내 문구다.
+ * 용어 설명 보기가 꺼져 있으면 그리지 않는다. 설명이 없어도 영역은 한 줄 높이로 남겨 칩을 바꿀 때 화면이 튀지 않게 한다.
+ */
+export function InlineTerm({ category, selection, help }) {
+  if (!help) return null;
+  const term = inlineTerm(category, selection);
+  return (
+    <p className="inline-term" aria-live="polite">
+      {term && (term.unknown
+        ? term.message
+        : <><strong>{term.label}</strong> {term.description}</>)}
+    </p>
+  );
+}
+
+/** 03의 용어 설명 토글과 여섯 분류 줄. 설명은 토글이 켜져 있을 때 각 줄 바로 아래에만 보인다. */
+export function ConfirmChoices({ categories, selections, help, helpFailed, saving, onToggle, onSelect }) {
+  return (
+    <>
+      <TermsToggle help={help} failed={helpFailed} onChange={onToggle} />
+      {categories.map(category => (
+        <fieldset key={category.categoryCode} disabled={saving}>
+          <legend>{category.label}</legend>
+          <div className="choices">
+            {[...category.tags, { tagId: null, label: UNKNOWN }].map(tag => (
+              <label key={tag.tagId ?? UNKNOWN}>
+                <input type="radio" name={category.categoryCode}
+                  checked={(selections[category.categoryCode] ?? null) === tag.tagId}
+                  onChange={() => onSelect(category.categoryCode, tag.tagId)} />
+                <span>{tag.label}</span>
+              </label>
+            ))}
+          </div>
+          <InlineTerm help={help} category={category} selection={selections[category.categoryCode]} />
+        </fieldset>
+      ))}
     </>
   );
 }
@@ -104,8 +144,6 @@ export default function TasteConfirm() {
     save.current(tagIds, selections, freeText.trim());
   }
 
-  const descriptions = categories ? selectedDescriptions(categories, selections) : [];
-
   return (
     <section className="taste confirm">
       <header>
@@ -125,25 +163,8 @@ export default function TasteConfirm() {
         <form onSubmit={submit} noValidate>
           <h1>이렇게 채워졌어요</h1>
           <p>{load.data.guide}</p>
-          <TermsToggle help={help} failed={helpFailed} onChange={toggleHelp} />
-          {help && (
-            <TermsGuide descriptions={descriptions} hasSelection={selectedTagIds(categories, selections).length > 0} />
-          )}
-          {categories.map(category => (
-            <fieldset key={category.categoryCode} disabled={saving}>
-              <legend>{category.label}</legend>
-              <div className="choices">
-                {[...category.tags, { tagId: null, label: UNKNOWN }].map(tag => (
-                  <label key={tag.tagId ?? UNKNOWN}>
-                    <input type="radio" name={category.categoryCode}
-                      checked={(selections[category.categoryCode] ?? null) === tag.tagId}
-                      onChange={() => select(category.categoryCode, tag.tagId)} />
-                    <span>{tag.label}</span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-          ))}
+          <ConfirmChoices categories={categories} selections={selections} help={help} helpFailed={helpFailed}
+            saving={saving} onToggle={toggleHelp} onSelect={select} />
           <FreeText label="기타 (직접 입력)" hint="선택지로 표현하기 어려운 특징을 적어요"
             placeholder="예) 소매 끝에 작은 진주 단추가 있으면 좋겠어요" value={freeText} disabled={saving}
             onChange={value => { setFreeText(value); setNotice(null); }} />

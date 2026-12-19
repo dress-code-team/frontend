@@ -58,6 +58,18 @@ export function selectedDescriptions(categories, selections) {
     .map(tag => ({ tagId: tag.tagId, label: tag.label, description: tag.description }));
 }
 
+export const UNKNOWN_TERM_MESSAGE = '괜찮아요. 샵에서 입어 보며 정해도 돼요.';
+
+/**
+ * 분류 줄 아래에 보일 설명. 모르겠음(null)이면 안내 문구, 설명이 있는 칩이면 라벨과 설명,
+ * 그 밖에(아직 고르지 않았거나 설명이 없는 칩)는 null이다.
+ */
+export function inlineTerm(category, tagId) {
+  if (tagId === null) return { unknown: true, message: UNKNOWN_TERM_MESSAGE };
+  const tag = category.tags.find(candidate => candidate.tagId === tagId);
+  return tag?.description ? { unknown: false, label: tag.label, description: tag.description } : null;
+}
+
 /** 저장 실패 안내. 선택이 문제인 경우와 그 밖의 경우를 구분한다. */
 export function saveFailureMessage(error) {
   if (error.code === 'DESIGN4001') return '지금은 고를 수 없는 선택지가 있어요. 화면을 새로 고친 뒤 다시 골라 주세요.';

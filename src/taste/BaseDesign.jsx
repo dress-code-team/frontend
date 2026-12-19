@@ -26,6 +26,7 @@ export default function BaseDesign() {
   const entry = readEntry(flow);
   const inputDesignId = entry?.designId;
   const requestKey = entry?.requestKey;
+  const baseDesignId = entry?.baseDesignId;
   // 취향 확인으로 돌아갈 때 방금 낸 선택을 되살리도록 그대로 돌려준다.
   const selections = flow?.selections;
   const freeText = flow?.freeText;
@@ -42,10 +43,10 @@ export default function BaseDesign() {
         let designId;
         if (inputDesignId) {
           show({ phase: 'waiting' });
-          rememberPending({ designId: inputDesignId, requestKey, selections, freeText });
+          rememberPending({ designId: inputDesignId, requestKey, baseDesignId, selections, freeText });
           let jobId;
           try {
-            jobId = await requestImageJob(inputDesignId, requestKey);
+            jobId = await requestImageJob(inputDesignId, requestKey, undefined, baseDesignId);
           } catch (error) {
             // 서버가 받지 않은 요청(입력이 지워진 경우 등)은 어떤 경로로 들어왔든 더 이어 볼 수 없으니 지운다.
             const refused = error.status >= 400 && error.status < 500 && error.status !== 401;
@@ -79,9 +80,11 @@ export default function BaseDesign() {
   }, [inputDesignId, requestKey, attempt]);
 
   // 사용자가 고른 다시 만들기는 새 요청 키를 써서 새 작업이 된다. 키를 기록에 넣어 새로 고쳐도 다시 만들지 않는다.
-  function generate(designId, text = freeText, editing = location.state?.editing) {
+  // base는 바탕으로 삼아 고칠 시안. 없으면 새로 그린다.
+  function generate(designId, text = freeText, editing = location.state?.editing, base = baseDesignId) {
     navigate(location.pathname, {
-      replace: true, state: { designId, requestKey: newRequestKey(), selections, freeText: text, editing },
+      replace: true,
+      state: { designId, requestKey: newRequestKey(), baseDesignId: base, selections, freeText: text, editing },
     });
   }
   // 새로 만들지 못했을 때 이미 있는 시안으로 돌아간다.
@@ -173,7 +176,7 @@ export default function BaseDesign() {
         </>
       )}
       {view.phase === 'done' && (
-        <Finished key={design.designId} design={design} onAgain={(designId, text) => generate(designId, text, true)}
+        <Finished key={design.designId} design={design} onAgain={(designId, text, base) => generate(designId, text, true, base)}
           sheet={{ open: sheetOpen, show: openSheet, close: closeSheet, explore }} />
       )}
     </section>
@@ -243,7 +246,8 @@ export function Again({ design, onAgain, sheet }) {
   const remake = useRef(null);
   remake.current ??= singleFlight(async (text, close) => {
     if (!needsNewInput(design, text)) {
-      close(() => onAgain(design.inputDesignId, designText(design)));
+      // 글이 그대로면 고칠 것이 없으므로 같은 입력으로 새로 그린다.
+      close(() => onAgain(design.inputDesignId, designText(design), null));
       return;
     }
     const opened = closed.current;
@@ -251,7 +255,8 @@ export function Again({ design, onAgain, sheet }) {
     setError(null);
     try {
       const designId = await saveBaseDesign(design.tagIds, text);
-      if (mounted.current && opened === closed.current) close(() => onAgain(designId, text));
+      // 글을 바꿨으면 지금 시안 그림을 바탕으로 그 부분만 고친다. 글을 지웠으면 새로 그린다.
+      if (mounted.current && opened === closed.current) close(() => onAgain(designId, text, text ? design.designId : null));
     } catch (failure) {
       if (opened === closed.current) setError(failure);
     } finally {
